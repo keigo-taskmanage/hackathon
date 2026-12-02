@@ -1,0 +1,516 @@
+# 05. API 設計
+
+> ステータス: ドラフト（v0.2）
+> 最終更新: 2026-12-02 23:31
+> 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md), [04_database.md](04_database.md)
+
+## 0. 前提
+
+| 項目 | 内容 |
+|---|---|
+| バックエンド | Python（指定）＋ FastAPI |
+| フロントエンド | React（指定） |
+| AI API | Google Gemini API。必須ではなく、使う場合はサイズタグの読み取り（A-32 / F-20）に使う |
+| 認証 | Firebase Authentication |
+| データ形式 | JSON |
+| URL の先頭 | `/api/v1`（以下では省略して書く） |
+
+### 用語
+| 用語 | 意味 |
+|---|---|
+| エンドポイント | API の窓口。「メソッド ＋ URL」の組み合わせ |
+| メソッド | 何をしたいか。GET（取得）、POST（作成・操作）、PUT（更新）、DELETE（削除） |
+| リクエスト | フロントから送るデータ |
+| レスポンス | バックエンドから返ってくるデータ |
+| ステータスコード | 結果を表す番号。200 番台は成功、400 番台はフロント側の問題、500 番台はサーバー側の問題 |
+
+## 1. 共通のルール
+
+### 1.1 認証の流れ
+```
+[React] Firebase でログイン → ID トークンを受け取る
+   │  リクエストのヘッダーに付けて送る
+   │  Authorization: Bearer <ID トークン>
+   ▼
+[FastAPI] Firebase Admin SDK でトークンを確認 → firebase_uid から users の会員を特定
+```
+- 「ログイン」欄が **必要** の API は、トークンがないと 401 を返す
+- 「任意」の API は、トークンがあれば会員向けの情報（例: 自分に合うサイズ）も返す
+
+### 1.2 Gemini API の呼び出し
+- **Gemini API はバックエンドからだけ呼ぶ**。API キーをフロントに置くと、誰でも見られてしまうため
+
+### 1.3 エラーの形
+```json
+{
+  "error": {
+    "code": "LISTING_SOLD_OUT",
+    "message": "この商品はすでに売り切れです"
+  }
+}
+```
+
+| ステータス | 意味 | 例 |
+|---|---|---|
+| 400 | 入力が正しくない | 必須項目がない、自分の出品を買おうとした |
+| 401 | ログインしていない | トークンがない・期限切れ |
+| 403 | 権限がない | 他人の出品を編集しようとした |
+| 404 | 見つからない | 存在しない出品 ID |
+| 409 | 状態がぶつかった | すでに売り切れ（同時購入で負けた場合も） |
+| 500 | サーバーの問題 | 予期しないエラー |
+
+### 1.4 一覧のページ分け
+検索・出品・購入の一覧（A-21, A-51, A-52）は `?page=1&per_page=20` で分けて取得する。レスポンスに `total`（全件数）を含める。それ以外の短い一覧（マスタ・普段の靴）は、ページ分けせず配列 `[ ... ]` だけを返す。
+
+### 1.5 名前の決まり
+今あるコード（`ChatResponse`, `create_chat`, `ModelCard` など）の書き方に合わせる。
+
+| もの | 書き方 | 例 |
+|---|---|---|
+| JSON の項目名 | snake_case。**フロントでもそのまま使う**（変換しない） | `condition_rank` |
+| フロントの関数 | camelCase（動詞から始める） | `purchaseListing` |
+| バックの関数 | snake_case。**フロントの関数と同じ単語にする** | `purchase_listing` |
+| 型（TypeScript / Pydantic） | PascalCase。**両方で同じ名前にする** | `PurchaseResponse` |
+| 送る値の型 | `〇〇Request` | `ListingCreateRequest` |
+| 返る値の型 | `〇〇Response`。一覧の1件分は `〇〇Item` | `ModelSearchItem` |
+| DB のクラス（`models.py`） | 単数形の PascalCase | `Listing`, `ShoeModel` |
+
+- JSON の ID は `id` ではなく `listing_id` のように何の ID か分かる名前にする。DB の列は `id` なので、`schemas.py` で `Field(validation_alias="id")` などを使って対応させる
+
+### 1.6 値の書き方
+| 種類 | 形 | 例 |
+|---|---|---|
+| 金額 | 整数（円） | `9000` |
+| 日時 | ISO 8601 の文字列（UTC） | `"2026-12-02T09:30:00Z"` |
+| 値がない | 項目を省かず `null` を入れる | `"description": null` |
+| 表記サイズ | 文字列 | `"42.5"` |
+| 足の長さ | 数値（cm）の仮置き。04 の OPEN-D7 で見直す | `26.5` |
+
+決まった文字だけを使う項目:
+
+| 項目 | 使える値 |
+|---|---|
+| `condition_rank` | `A` / `B` / `C` / `D` |
+| 出品の `status` | `on_sale` / `sold` / `deleted` |
+| 取引の `status`（`order_status`） | `purchased` / `shipped` / `delivered` |
+| 写真の `kind` | `normal` / `size_tag` |
+| `my_role` | `buyer` / `seller` |
+| `length_fit` / `width_fit` | 未決（02 の OPEN-09） |
+
+### 1.7 エラーコード
+| ステータス | code | 場合 |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | 入力が正しくない |
+| 400 | `CANNOT_BUY_OWN_LISTING` | 自分の出品を買おうとした |
+| 401 | `UNAUTHORIZED` | トークンがない・期限切れ |
+| 403 | `FORBIDDEN` | 権限がない |
+| 403 | `USER_NOT_REGISTERED` | Firebase には登録済みだが、A-01 がまだ |
+| 404 | `NOT_FOUND` | 見つからない |
+| 409 | `USER_ALREADY_EXISTS` | A-01 を2回呼んだ |
+| 409 | `LISTING_SOLD_OUT` | すでに売り切れ |
+| 409 | `INVALID_ORDER_STATUS` | 順番が違う操作（発送前の受け取り、到着前のフィット報告など） |
+| 409 | `FIT_REPORT_ALREADY_EXISTS` | フィット報告が2回目 |
+| 500 | `INTERNAL_ERROR` | 予期しないエラー |
+
+- **注意（back 共通）**: FastAPI は入力エラーのとき、初期設定では 422 と別の形（`{"detail": ...}`）を返す。1.3 の形と 400 に変える処理（例外ハンドラー）が必要
+
+### 1.8 ファイルと共通の関数
+1つのファイルを2つのチャットが同時に触らないように、**2章の見出しごとに1ファイル**にする。
+
+| 2章の見出し | フロント `src/api/` | バック `api/routers/` |
+|---|---|---|
+| 2.1 会員・足の情報 | `users.ts` | `users.py` |
+| 2.2 マスタ | `masters.ts` | `masters.py` |
+| 2.3 検索・閲覧 | `search.ts` | `search.py` |
+| 2.4 出品 | `listings.ts` | `listings.py` |
+| 2.5 購入・取引 | `orders.ts` | `orders.py` |
+| 2.6 マイページ | `mypage.ts` | `mypage.py` |
+
+- フロントの型は、関数と同じファイルに書いて `export` する
+- 共通の部品（front 共通 / back 共通が作る）:
+
+| 場所 | 名前 | 役割 |
+|---|---|---|
+| フロント `src/api/client.ts` | `apiFetch<T>(path, options)` | URL の先頭とトークンを付けて送り、JSON を `T` 型で返す。失敗したら `ApiError` を投げる |
+| フロント `src/api/client.ts` | `ApiError` | `status`・`code`・`message` を持つエラー |
+| バック `api/auth.py` | `get_current_user` | トークンを確認し、会員（`User`）を返す。「必要」の API で使う |
+| バック `api/auth.py` | `get_optional_user` | 未ログインなら `None` を返す。「任意」の API で使う |
+| バック `api/auth.py` | `get_firebase_claims` | トークンの確認だけを行う。会員登録前の A-01 で使う |
+| バック `api/errors.py` | `AppError(status, code, message)` | 1.3 の形のエラーを返すために投げる |
+
+## 2. API の一覧
+
+### 2.1 会員・足の情報
+| ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
+|---|---|---|---|---|---|---|
+| A-01 | POST | /users | 会員登録（Firebase で登録した後、ニックネームを登録） | 必要 | F-01 | S-07 |
+| A-02 | GET | /users/me | 自分の会員情報 | 必要 | F-02 | S-10 |
+| A-03 | GET | /users/me/foot-profile | 足の情報を取得 | 必要 | F-03 | S-09 |
+| A-04 | PUT | /users/me/foot-profile | 足の情報を登録・更新 | 必要 | F-03 | S-09 |
+| A-05 | GET | /users/me/reference-shoes | 普段の靴の一覧 | 必要 | F-03 | S-09 |
+| A-06 | POST | /users/me/reference-shoes | 普段の靴を追加 | 必要 | F-03 | S-09 |
+| A-07 | DELETE | /users/me/reference-shoes/{id} | 普段の靴を削除 | 必要 | F-03 | S-09 |
+
+ログアウトは Firebase 側で行うため、API は不要。
+
+### 2.2 マスタ（選択肢の取得）
+| ID | メソッド | URL | 内容 | ログイン | 画面 |
+|---|---|---|---|---|---|
+| A-11 | GET | /brands | ブランドの一覧 | 不要 | S-09, S-12 |
+| A-12 | GET | /brands/{id}/models | ブランドのモデルの一覧 | 不要 | S-12 |
+| A-13 | GET | /purposes | 用途の一覧 | 不要 | S-01, S-13 |
+| A-14 | GET | /condition-ranks | 状態ランクの一覧 | 不要 | S-01, S-13 |
+
+### 2.3 検索・閲覧
+| ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
+|---|---|---|---|---|---|---|
+| A-21 | GET | /models/search | モデルの検索（絞り込み・並び替え） | 任意 | F-05, F-06 | S-02 |
+| A-22 | GET | /models/{id} | モデル詳細（サイズ表・合うサイズ・出品の一覧） | 任意 | F-06, F-07 | S-03 |
+| A-23 | GET | /listings/{id} | 出品詳細 | 任意 | F-07 | S-04 |
+
+### 2.4 出品
+| ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
+|---|---|---|---|---|---|---|
+| A-31 | POST | /images | 画像のアップロード（URL を返す） | 必要 | F-09 | S-12, S-13 |
+| A-32 | POST | /listings/tag-recognition | サイズタグの写真からモデル・サイズの候補を返す（Gemini） | 必要 | F-20（Should） | S-12 |
+| A-33 | POST | /listings/price-prediction | 予測価格を返す（教師あり学習） | 必要 | F-10, F-16 | S-13 |
+| A-34 | POST | /listings | 出品する | 必要 | F-09 | S-13 |
+| A-35 | PUT | /listings/{id} | 出品を編集する | 必要 | F-11 | S-15 |
+| A-36 | DELETE | /listings/{id} | 出品を削除する（status を deleted にする） | 必要 | F-11 | S-15 |
+
+### 2.5 購入・取引
+| ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
+|---|---|---|---|---|---|---|
+| A-41 | POST | /listings/{id}/purchase | 購入する | 必要 | F-08 | S-05 |
+| A-42 | GET | /orders/{id} | 取引の詳細 | 必要 | F-13 | S-11 |
+| A-43 | POST | /orders/{id}/ship | 発送した（売り手だけ） | 必要 | F-13 | S-11 |
+| A-44 | POST | /orders/{id}/deliver | 受け取った（買い手だけ） | 必要 | F-13 | S-11 |
+| A-45 | POST | /orders/{id}/fit-report | フィット報告（買い手だけ・到着後） | 必要 | F-14 | S-11 |
+
+### 2.6 マイページ
+| ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
+|---|---|---|---|---|---|---|
+| A-51 | GET | /users/me/listings | 自分の出品の一覧（`?status=on_sale` などで絞り込み） | 必要 | F-12 | S-10 |
+| A-52 | GET | /users/me/orders | 自分が購入した取引の一覧 | 必要 | F-12 | S-10 |
+
+### 2.7 機械学習（教師なし）
+| ID | 内容 | 機能 |
+|---|---|---|
+| A-61 | テーマが決まってから設計する（02 の OPEN-08） | F-15 |
+
+### 2.8 関数名と型の名前
+| ID | フロントの関数 | バックの関数 | 送る値 | 返る値 | 成功 |
+|---|---|---|---|---|---|
+| A-01 | `createUser` | `create_user` | `UserCreateRequest` | `UserResponse` | 201 |
+| A-02 | `getMe` | `get_me` | ― | `UserResponse` | 200 |
+| A-03 | `getFootProfile` | `get_foot_profile` | ― | `FootProfileResponse` | 200 |
+| A-04 | `saveFootProfile` | `save_foot_profile` | `FootProfileRequest` | `FootProfileResponse` | 200 |
+| A-05 | `getReferenceShoes` | `get_reference_shoes` | ― | `ReferenceShoeResponse[]` | 200 |
+| A-06 | `createReferenceShoe` | `create_reference_shoe` | `ReferenceShoeCreateRequest` | `ReferenceShoeResponse` | 201 |
+| A-07 | `deleteReferenceShoe` | `delete_reference_shoe` | ― | なし | 204 |
+| A-11 | `getBrands` | `get_brands` | ― | `BrandResponse[]` | 200 |
+| A-12 | `getBrandModels` | `get_brand_models` | ― | `BrandModelResponse[]` | 200 |
+| A-13 | `getPurposes` | `get_purposes` | ― | `PurposeResponse[]` | 200 |
+| A-14 | `getConditionRanks` | `get_condition_ranks` | ― | `ConditionRankResponse[]` | 200 |
+| A-21 | `searchModels` | `search_models` | `ModelSearchParams`（URL の ? 以降） | `ModelSearchResponse` | 200 |
+| A-22 | `getModel` | `get_model` | ― | `ModelDetailResponse` | 200 |
+| A-23 | `getListing` | `get_listing` | ― | `ListingDetailResponse` | 200 |
+| A-31 | `uploadImage` | `upload_image` | 画像ファイル（multipart の `file`） | `ImageUploadResponse` | 201 |
+| A-32 | `recognizeSizeTag` | `recognize_size_tag` | `TagRecognitionRequest` | `TagRecognitionResponse` | 200 |
+| A-33 | `predictPrice` | `predict_price` | `PricePredictionRequest` | `PricePredictionResponse` | 200 |
+| A-34 | `createListing` | `create_listing` | `ListingCreateRequest` | `ListingCreateResponse` | 201 |
+| A-35 | `updateListing` | `update_listing` | `ListingUpdateRequest` | `ListingDetailResponse` | 200 |
+| A-36 | `deleteListing` | `delete_listing` | ― | なし | 204 |
+| A-41 | `purchaseListing` | `purchase_listing` | ― | `PurchaseResponse` | 201 |
+| A-42 | `getOrder` | `get_order` | ― | `OrderDetailResponse` | 200 |
+| A-43 | `shipOrder` | `ship_order` | ― | `OrderDetailResponse` | 200 |
+| A-44 | `deliverOrder` | `deliver_order` | ― | `OrderDetailResponse` | 200 |
+| A-45 | `createFitReport` | `create_fit_report` | `FitReportCreateRequest` | `FitReportResponse` | 201 |
+| A-51 | `getMyListings` | `get_my_listings` | `MyListingsParams`（URL の ? 以降） | `MyListingsResponse` | 200 |
+| A-52 | `getMyOrders` | `get_my_orders` | `MyOrdersParams`（URL の ? 以降） | `MyOrdersResponse` | 200 |
+
+- A-61 はテーマが決まってから足す
+- バックの関数は routers の関数名。services と repositories の関数名は、back チャットが決めてよい
+- **注意（back 2.3）**: FastAPI は上に書いた URL から順に調べる。`/models/search` を `/models/{id}` より**上**に書かないと、`search` が ID として扱われてしまう
+
+## 3. 主な API の詳細
+
+### A-01〜A-07 会員・足の情報
+```json
+// A-01 送る値 UserCreateRequest（メールアドレスはトークンから取るので送らない）
+{ "nickname": "けいご" }
+// A-01, A-02 返る値 UserResponse
+{ "user_id": 1, "email": "user@example.com", "nickname": "けいご" }
+// A-04 送る値 FootProfileRequest ／ A-03, A-04 返る値 FootProfileResponse（同じ形）
+{ "foot_length": 26.5, "foot_width": null }
+// A-06 送る値 ReferenceShoeCreateRequest
+{ "brand_id": 2, "size_label": "27.0" }
+// A-05（配列）, A-06 返る値 ReferenceShoeResponse
+{ "reference_shoe_id": 5, "brand_id": 2, "brand_name": "adidas", "size_label": "27.0" }
+```
+- `foot_width` の形は未決（03 の OPEN-S5）。A-03 で未登録のときは、404 ではなく 200 で `{ "foot_length": null, "foot_width": null }` を返す
+
+### A-11〜A-14 マスタ（どれも配列で返す）
+```json
+// A-11 BrandResponse
+{ "brand_id": 2, "name": "adidas" }
+// A-12 BrandModelResponse
+{ "model_id": 10, "name": "登山靴モデルA", "model_code": "ABC-123", "purpose_id": 2 }
+// A-13 PurposeResponse
+{ "purpose_id": 2, "name": "登山" }
+// A-14 ConditionRankResponse
+{ "condition_rank": "A", "description": "未決" }
+```
+
+### A-21 モデルの検索
+`GET /models/search?keyword=モデルA&purpose_id=1&condition=A,B&price_max=15000&fit=true&sort=price_asc&page=1`
+
+| パラメータ | 必須 | 説明 |
+|---|---|---|
+| keyword | 任意 | モデル名・ブランド名・型番で検索 |
+| purpose_id | 任意 | 用途 |
+| condition | 任意 | 状態ランク A〜D（複数可） |
+| brand_id | 任意 | ブランド |
+| price_min / price_max | 任意 | 価格帯 |
+| fit | 任意 | true なら自分の足に合うサイズの出品があるモデルだけ（初期値 true。ゲスト・足の情報が未登録の人の扱いは 02 の OPEN-06） |
+| sort | 任意 | price_asc（安い順）／ newest（新着順） |
+
+レスポンス（200）:
+```json
+{
+  "total": 12,
+  "items": [
+    {
+      "model_id": 10,
+      "brand_name": "ブランドA",
+      "model_name": "登山靴モデルA",
+      "image_url": "https://...",
+      "purpose_name": "登山",
+      "min_price": 9000,
+      "listing_count": 3
+    }
+  ]
+}
+```
+- 「その他」の出品を検索結果に含めるかは未決（03 の OPEN-S1）
+
+### A-22 モデル詳細
+`GET /models/10`
+
+レスポンス（200）:
+```json
+{
+  "model_id": 10,
+  "brand_name": "ブランドA",
+  "model_name": "登山靴モデルA",
+  "model_code": "ABC-123",
+  "is_wide": false,
+  "purpose_name": "登山",
+  "image_url": "https://...",
+  "my_fit_size": "42.5",
+  "size_chart": [
+    { "size_label": "42", "foot_length_min": 26.2, "foot_length_max": 26.4 },
+    { "size_label": "42.5", "foot_length_min": 26.5, "foot_length_max": 26.8 }
+  ],
+  "listings": [
+    { "listing_id": 500, "size_label": "42.5", "condition_rank": "B", "price": 9000, "thumbnail_url": "https://..." }
+  ]
+}
+```
+- `my_fit_size` はログインして足の情報がある場合だけ値が入る（それ以外は null）
+- サイズの値・単位は 04 の OPEN-D7 が決まり次第見直す
+
+### A-23 出品詳細
+`GET /listings/500` → `ListingDetailResponse`
+```json
+{
+  "listing_id": 500,
+  "model_id": 10,
+  "brand_name": "ブランドA",
+  "model_name": "登山靴モデルA",
+  "purpose_name": "登山",
+  "size_label": "42.5",
+  "foot_length_min": 26.5,
+  "foot_length_max": 26.8,
+  "is_my_fit": true,
+  "condition_rank": "B",
+  "price": 9000,
+  "description": null,
+  "status": "on_sale",
+  "seller_nickname": "たろう",
+  "is_mine": false,
+  "images": [
+    { "url": "https://.../1.jpg", "kind": "normal" },
+    { "url": "https://.../tag.jpg", "kind": "size_tag" }
+  ]
+}
+```
+- 「その他」の出品は `model_id`・`foot_length_min`・`foot_length_max`・`is_my_fit` が `null`。ブランド名などは `other_*` の値を入れる
+- `is_my_fit` は、ゲストと足の情報が未登録の人も `null`。`is_mine` はゲストなら `false`
+
+### A-31 画像のアップロード / A-32 サイズタグの読み取り
+```json
+// A-31 返る値 ImageUploadResponse
+{ "url": "https://.../1.jpg" }
+// A-32 送る値 TagRecognitionRequest
+{ "image_url": "https://.../tag.jpg" }
+// A-32 返る値 TagRecognitionResponse（分からないものは null）
+{ "brand_id": 1, "model_id": 10, "size_label": "42.5" }
+```
+
+### A-33 予測価格
+`POST /listings/price-prediction`
+
+リクエスト:
+```json
+{ "model_id": 10, "size_label": "42.5", "condition_rank": "B" }
+```
+レスポンス（200）:
+```json
+{ "predicted_price": 9500 }
+```
+- F-16（Should）を作るときは、`{ "quick_sale_price": 8500, "high_price": 11000 }` のように目的別の価格を追加する
+- 予測に使う入力項目は、ML の設計（07）で見直す
+
+### A-34 出品する
+`POST /listings`
+
+リクエスト:
+```json
+{
+  "model_id": 10,
+  "size_label": "42.5",
+  "condition_rank": "B",
+  "price": 9000,
+  "predicted_price": 9500,
+  "description": "2シーズン使用しました",
+  "image_urls": ["https://.../1.jpg"],
+  "size_tag_image_url": "https://.../tag.jpg"
+}
+```
+- 「その他」の場合は `model_id` の代わりに `other_brand_name`・`other_model_name`・`other_purpose_id` を送る
+- `size_tag_image_url` がない場合は 400
+
+レスポンス（201）:
+```json
+{ "listing_id": 500 }
+```
+
+### A-35 出品を編集する
+`ListingUpdateRequest` は A-34 と同じ項目から `predicted_price` を除いたもの（出品時に表示した予測価格を残すため）。一部だけでなく**全項目を送る**。
+
+### A-41 購入する
+`POST /listings/500/purchase`（リクエストの本文なし）
+
+レスポンス（201）:
+```json
+{ "order_id": 900, "status": "purchased" }
+```
+
+| エラー | 場合 |
+|---|---|
+| 400 | 自分の出品を買おうとした |
+| 404 | 出品が存在しない・削除済み |
+| 409 | すでに売り切れ（同時に購入され、負けた場合も） |
+
+処理の中身（04 の設計のポイント 1）:
+1. トランザクションを始める
+2. listings の status が on_sale のときだけ sold に変える
+3. orders に1行入れる（listing_id は UNIQUE）
+4. どちらかが失敗したら全部取り消して 409 を返す
+
+### A-42〜A-44 取引
+3つとも `OrderDetailResponse` を返す（ボタンを押した後、画面をそのまま更新できるようにするため）。A-43 と A-44 は、リクエストの本文なし。
+```json
+{
+  "order_id": 900,
+  "listing_id": 500,
+  "my_role": "buyer",
+  "status": "shipped",
+  "brand_name": "ブランドA",
+  "model_name": "登山靴モデルA",
+  "size_label": "42.5",
+  "condition_rank": "B",
+  "price": 9000,
+  "thumbnail_url": "https://...",
+  "purchased_at": "2026-12-02T09:30:00Z",
+  "shipped_at": "2026-12-03T01:00:00Z",
+  "delivered_at": null,
+  "fit_report": null
+}
+```
+- `fit_report` は、報告済みなら `FitReportResponse` が入る
+
+### A-45 フィット報告
+`POST /orders/900/fit-report`
+
+リクエスト:
+```json
+{ "length_fit": "just", "width_fit": "tight" }
+```
+- 選択肢は未決（02 の OPEN-09）
+- 報告時の足の寸法は、バックエンドが foot_profiles から写して保存する（フロントから送らない）
+
+| エラー | 場合 |
+|---|---|
+| 403 | 買い手以外が報告しようとした |
+| 409 | まだ到着済みになっていない・すでに報告済み |
+
+レスポンス（201）`FitReportResponse`:
+```json
+{ "length_fit": "just", "width_fit": "tight" }
+```
+
+### A-51 / A-52 マイページ
+```json
+// A-51 MyListingsResponse
+{ "total": 1, "items": [
+  { "listing_id": 500, "brand_name": "ブランドA", "model_name": "登山靴モデルA", "size_label": "42.5", "price": 9000,
+    "thumbnail_url": "https://...", "status": "sold", "order_id": 900, "order_status": "shipped" } ] }
+// A-52 MyOrdersResponse
+{ "total": 1, "items": [
+  { "order_id": 900, "brand_name": "ブランドA", "model_name": "登山靴モデルA", "size_label": "42.5", "price": 9000,
+    "thumbnail_url": "https://...", "order_status": "shipped", "purchased_at": "2026-12-02T09:30:00Z" } ] }
+```
+- A-51 の `order_id` と `order_status` は、売れていなければ `null`
+
+### 書き方の見本（A-41）
+フロント `src/api/orders.ts`:
+```ts
+import { apiFetch } from "./client";
+
+export type PurchaseResponse = { order_id: number; status: string };
+
+export function purchaseListing(listingId: number) {
+  return apiFetch<PurchaseResponse>(`/listings/${listingId}/purchase`, { method: "POST" });
+}
+```
+バック `api/routers/orders.py`（処理の中身は services に書く）:
+```python
+@router.post("/listings/{listing_id}/purchase", response_model=PurchaseResponse, status_code=201)
+async def purchase_listing(
+    listing_id: int,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> PurchaseResponse:
+    ...
+```
+
+## 4. 未決事項
+
+このファイルだけの未決事項はなし。
+
+ほかの資料の未決事項で、ここの形が変わるもの: 04 の OPEN-D7（サイズの値）、03 の OPEN-S5（足幅）、02 の OPEN-09（フィット報告の選択肢）、02b（状態のスコア）
+
+## 5. 決定ログ
+
+| 日付 | 決定事項 | 理由 |
+|---|---|---|
+| 2026-11-29 | バックエンドは Python、フロントは React、AI API は Gemini API | 課題の指定 |
+| 2026-11-29 | Gemini API はバックエンドからだけ呼ぶ | API キーを外部に漏らさないため |
+| 2026-11-29 | 購入時の売り切れは 409 で返す | 同時購入で負けた場合も含め、フロントが「売り切れ」と表示できるようにするため |
+| 2026-12-02 | 例の靴を登山の仮の名前に変え、状態ランクを A〜D にする。URL や値の形は変えていない | 02・04 の変更に合わせるため |
+| 2026-12-02 | フロントとバックの関数名・型の名前・ファイル名・エラーコードを決めた（1.5〜1.8、2.8）。Keigo が確認済み | 別々のチャットで作っても、つなぐときに名前と形がずれないようにするため |
+| 2026-12-02 | 詳細がなかった API の送る値・返る値を足した（3章）。Keigo が確認済み | 同上 |
+| 2026-12-02 | JSON の項目名は、フロントでも snake_case のまま使う | 変換する処理が要らず、バックと見比べやすいため |
+| 2026-12-02 | 足の情報が未登録のとき、A-03 は 200 で値を `null` にして返す（OPEN-API1） | 未登録は異常ではなく、フロントの処理が簡単になるため |
