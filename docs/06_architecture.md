@@ -1,0 +1,161 @@
+# 06. システム構成
+
+> ステータス: ドラフト（v0.2）
+> 最終更新: 2026-12-02 18:49
+> 関連: [04_database.md](04_database.md), [05_api.md](05_api.md)
+
+## 0. 決まっていること（課題の指定）
+
+| 役割 | 使うもの |
+|---|---|
+| フロントエンド | React → **Vercel** にデプロイ |
+| バックエンド | Python → **Cloud Run** にデプロイ |
+| DB | **Cloud SQL**（MySQL） |
+| 認証 | Firebase Authentication |
+| AI API | Google Gemini API |
+
+## 1. 全体の構成
+
+```mermaid
+flowchart LR
+    U[利用者のブラウザ]
+
+    subgraph Vercel
+        FE[React]
+    end
+
+    subgraph Google Cloud
+        BE[Cloud Run<br/>Python API<br/>＋学習済みモデル]
+        DB[(Cloud SQL<br/>MySQL)]
+        GCS[Cloud Storage<br/>画像]
+        SM[Secret Manager<br/>パスワード・APIキー]
+    end
+
+    FA[Firebase<br/>Authentication]
+    GM[Gemini API]
+
+    U --> FE
+    FE -->|ログイン| FA
+    FE -->|API 呼び出し<br/>＋IDトークン| BE
+    BE -->|トークンの確認| FA
+    BE --> DB
+    BE --> GCS
+    BE --> GM
+    BE -.起動時に読む.-> SM
+    U -.画像を表示.-> GCS
+```
+
+### 各部品の役割
+| 部品 | 役割 |
+|---|---|
+| React（Vercel） | 画面を表示する。データは全部 API から取ってくる |
+| Firebase Authentication | 会員登録・ログイン。ID トークン（通行証）を発行する |
+| Cloud Run（Python API） | 05 の API を提供する。学習済みの価格予測モデルもここで動かす |
+| Cloud SQL（MySQL） | 04 のテーブルを保存する |
+| Cloud Storage | 出品の写真・サイズタグの写真を保存する |
+| Secret Manager | DB のパスワードや Gemini の API キーなど、秘密の情報を保管する |
+| Gemini API | サイズタグの読み取り（F-20、Should）。必須ではない |
+
+## 2. 機械学習の置き場所
+
+**学習（重い処理）と推論（予測を返す処理）を分ける。**
+
+```
+【学習】Google Colab で行う（アプリとは別）
+  MerRec などのデータ → 前処理 → 学習 → モデルのファイルを保存
+                                            │
+                                            ▼ ファイルを API に同梱する
+【推論】Cloud Run の API の中で行う
+  出品画面 → A-33 予測価格 → モデルのファイルを読み込んで予測 → 価格を返す
+```
+
+- 理由: 学習は時間とメモリを大量に使うため、Cloud Run の中では行わない。API は「保存されたモデルを読み込んで答えるだけ」にすると、速く安定する
+- 教師なし学習の結果（例: クラスタの番号）は、事前に計算して DB に入れておく形を想定（テーマが決まってから 07 で決める）
+
+## 3. リポジトリの構成
+
+1つのリポジトリにまとめる。
+
+```
+hackathon/
+├── docs/              設計書（このファイルなど）
+├── hackathon-frontend/ React（既存のフォルダ名のまま）
+├── hackathon-backend/  Python API
+│   ├── api/
+│   │   ├── main.py        アプリの入口
+│   │   ├── database.py    DB への接続
+│   │   ├── models.py      DB のテーブルの定義（機械学習のモデルではない）
+│   │   ├── schemas.py     リクエスト・レスポンスの形
+│   │   ├── routers/       API の窓口（05 の URL ごと）
+│   │   ├── services/      処理の中身（購入の手順など）※これから作る
+│   │   ├── repositories/  DB の読み書き ※これから作る
+│   │   └── ml/            学習済みモデルの読み込みと予測 ※これから作る
+│   ├── models/        学習済みモデルのファイル ※これから作る
+│   ├── tests/         ※これから作る
+│   ├── requirements.txt
+│   └── Dockerfile     Cloud Run 用
+└── ml/                学習用のコード・ノートブック（データ本体は入れない）
+```
+
+### バックエンドを3層に分ける理由
+| 層 | 役割 | 例（購入） |
+|---|---|---|
+| routers | リクエストを受け取り、レスポンスを返すだけ | `POST /listings/{id}/purchase` を受け付ける |
+| services | アプリのルール・手順 | 「自分の出品は買えない」「売り切れなら 409」 |
+| repositories | DB とのやりとり | listings を更新し、orders に1行入れる |
+
+こう分けると、「API の形」「ルール」「DB」を別々に直せる。テストも書きやすくなる。
+
+## 4. 開発環境と本番環境
+
+| | 開発（手元の PC） | 本番 |
+|---|---|---|
+| React | `npm start`（localhost:3000） | Vercel |
+| API | `uvicorn` などで起動（localhost:8000） | Cloud Run |
+| DB | Docker で立ち上げた MySQL | Cloud SQL |
+| 画像 | Cloud Storage（開発用のバケット）または手元のフォルダ | Cloud Storage |
+| 認証 | Firebase（同じプロジェクト） | Firebase |
+
+### 環境ごとに変える設定（環境変数）
+| 設定 | 例 | 秘密か |
+|---|---|---|
+| DB の接続先・ユーザー名 | | |
+| DB のパスワード | | 秘密 |
+| Gemini の API キー | | 秘密 |
+| 画像を保存するバケット名 | | |
+| 許可するフロントの URL（CORS） | localhost:3000 / Vercel の URL | |
+| API の URL（React 側） | localhost:8000 / Cloud Run の URL | |
+
+- **秘密の情報は Git に入れない**。開発では `.env` ファイル（`.gitignore` に入れる）、本番では Secret Manager を使う
+- **CORS**: ブラウザは、別のドメインの API を勝手に呼べない仕組みになっている。API 側で「Vercel の URL からの呼び出しは許可する」と設定する必要がある
+
+## 5. デプロイの流れ
+
+| 対象 | 方法 |
+|---|---|
+| React | GitHub に push すると Vercel が自動でデプロイする |
+| API | まずは手動（`gcloud run deploy`）。余裕があれば GitHub Actions で自動化する |
+| DB の変更 | テーブルの作成・変更を記録するマイグレーションの仕組みを使う（ツールは実装時に決める） |
+
+**最初の作業**: 「Hello」を返すだけの API を Cloud Run にデプロイし、Vercel の React から呼べることを確認する。ここで CORS や接続の問題を早めに片付ける。
+
+## 6. 未決事項
+
+なし（2026-11-29 時点）
+
+## 7. 決定ログ
+
+| 日付 | 決定事項 | 理由 |
+|---|---|---|
+| 2026-11-29 | 学習は手元で行い、学習済みモデルのファイルを API に同梱して推論する | 学習は重く、Cloud Run の中で行うと遅く不安定になるため |
+| 2026-11-29 | バックエンドを routers / services / repositories の3層に分ける | API の形・ルール・DB を別々に直せて、テストも書きやすいため |
+| 2026-11-29 | 秘密の情報は Git に入れず、開発は .env、本番は Secret Manager で管理する | API キーやパスワードの漏えいを防ぐため |
+| 2026-11-29 | 最初に「Hello」API のデプロイと疎通確認を行う | CORS や接続の問題を、機能を作る前に片付けるため |
+| 2026-11-29 | バックエンドは FastAPI（OPEN-A1） | API の仕様書を自動で作れ、05 の設計をそのまま確かめられるため |
+| 2026-11-29 | Gemini API は必須ではない。使う場合はサイズタグの読み取りに使う（OPEN-A2） | 課題で必須とされていないため。F-20 は Should のまま |
+| 2026-11-29 | 画像はバックエンドが受け取り、Cloud Storage に保存する（OPEN-A3） | MVP として最も単純な形のため |
+| 2026-11-29 | フロントのフォルダ名は hackathon-frontend/ のまま（OPEN-R1） | 既存のまま使うため |
+| 2026-11-29 | 開発用の MySQL は Docker で立ち上げる（OPEN-R2） | 普段から Docker で作業しているため |
+| 2026-11-29 | 学習は Google Colab で行う（OPEN-R3） | GPU やメモリを手元の PC に頼らずに使えるため |
+| 2026-11-29 | Google Cloud と Firebase は同じプロジェクトにまとめる（OPEN-R4） | Cloud Run から Firebase のトークン確認を少ない設定で行えるため |
+| 2026-12-02 | バックエンドのフォルダ構成を実物（`hackathon-backend/api/`）に合わせる | すでに動いている形を活かすため。まだないフォルダは「これから作る」と書いた |

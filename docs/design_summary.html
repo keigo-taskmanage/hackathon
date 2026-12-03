@@ -1,0 +1,670 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>設計まとめ Step1-6</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --text: #2c2c2a;
+    --muted: #5f5e5a;
+    --line: #d3d1c7;
+    --soft: #f1efe8;
+    --accent: #534ab7;
+    --accent-bg: #eeedfe;
+    --must: #0f6e56; --must-bg: #e1f5ee;
+    --should: #854f0b; --should-bg: #faeeda;
+    --could: #5f5e5a; --could-bg: #f1efe8;
+    --open: #993c1d; --open-bg: #faece7;
+  }
+  * { box-sizing: border-box; }
+  html {
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  body {
+    margin: 0; background: #fff; color: var(--text);
+    font-family: "Noto Sans JP", "Hiragino Sans", "Yu Gothic", sans-serif;
+    font-size: 10.5pt; line-height: 1.65;
+  }
+  .page { max-width: 190mm; margin: 0 auto; padding: 14mm 12mm; }
+  section {
+    break-before: page; padding-top: 2mm;
+  }
+  h1 {
+    font-size: 20pt; font-weight: 500; margin: 0 0 4mm;
+  }
+  h2 {
+    font-size: 15pt; font-weight: 500; margin: 0 0 3mm; padding-bottom: 2mm; border-bottom: 1.5px solid var(--text); display: flex; align-items: baseline; gap: 3mm;
+  }
+  h2 .step { font-size: 10pt; color: #fff; background: var(--text); padding: 0.5mm 2.5mm; border-radius: 4px; }
+  h2 .file { margin-left: auto; font-size: 9pt; color: var(--muted); font-weight: 400; }
+  h3 {
+    font-size: 11.5pt; font-weight: 500; margin: 5mm 0 2mm;
+  }
+  p {
+    margin: 0 0 2mm;
+  }
+  .lead { color: var(--muted); }
+  table {
+    width: 100%; border-collapse: collapse; margin: 1mm 0 3mm; font-size: 9pt;
+  }
+  th, td { border: 0.5px solid var(--line); padding: 1.2mm 2mm; text-align: left; vertical-align: top; }
+  th {
+    background: var(--soft); font-weight: 500;
+  }
+  code {
+    font-family: ui-monospace, Menlo, monospace; font-size: 8.5pt; background: var(--soft); padding: 0 1mm; border-radius: 3px;
+  }
+  .badge { display: inline-block; font-size: 8pt; padding: 0 2mm; border-radius: 3px; white-space: nowrap; }
+  .must { color: var(--must); background: var(--must-bg); }
+  .should { color: var(--should); background: var(--should-bg); }
+  .could { color: var(--could); background: var(--could-bg); border: 0.5px solid var(--line); }
+  .open { color: var(--open); background: var(--open-bg); }
+  .card { border: 0.5px solid var(--line); border-radius: 8px; padding: 3mm 4mm; margin: 2mm 0; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; }
+  .card h4 { margin: 0 0 1mm; font-size: 10.5pt; font-weight: 500; }
+  .card ul { margin: 0; padding-left: 5mm; }
+  .diagram { border: 0.5px solid var(--line); border-radius: 8px; padding: 3mm; margin: 2mm 0 3mm; text-align: center; break-inside: avoid; }
+  .diagram svg { max-width: 100%; height: auto; }
+  .diagram .cap { font-size: 8.5pt; color: var(--muted); margin-top: 1mm; }
+  .memo { margin-top: 4mm; border: 0.5px dashed var(--muted); border-radius: 8px; padding: 2mm 4mm 3mm; break-inside: avoid; }
+  .memo .label { font-size: 8.5pt; color: var(--muted); }
+  .memo .ln { height: 8mm; border-bottom: 0.5px solid var(--line); }
+  .toc td:first-child { width: 18mm; }
+  .check { display: inline-block; width: 3.5mm; height: 3.5mm; border: 0.8px solid var(--text); border-radius: 1px; vertical-align: -0.5mm; }
+  .legend { font-size: 8.5pt; color: var(--muted); }
+  .keep { break-inside: avoid; }
+  @page { size: A4; margin: 0; }
+  @media screen { body { background: #e9e7e0; } .page { background: #fff; margin: 8mm auto; box-shadow: 0 0 0 0.5px var(--line); } }
+  @media screen and (max-width: 720px) { .page { padding: 16px; } .grid2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="page">
+
+<!-- 表紙 -->
+<h1>中古スポーツシューズ フリマアプリ<br>設計まとめ（Step 1〜6）</h1>
+<p class="lead">2026-12-02 時点 ／ 印刷して書き込み用。元の設計書は <code>docs/</code> フォルダ</p>
+
+<h3>目次</h3>
+<table class="toc">
+  <tr><th>Step</th><th>内容</th><th>元のファイル</th></tr>
+  <tr><td>1</td><td>コンセプト</td><td><code>01_concept.md</code></td></tr>
+  <tr><td>2</td><td>要件定義（ストーリー・機能・取引の流れ）</td><td><code>02_requirements.md</code></td></tr>
+  <tr><td>3</td><td>画面設計</td><td><code>03_screens.md</code></td></tr>
+  <tr><td>4</td><td>データ設計（ER 図）</td><td><code>04_database.md</code></td></tr>
+  <tr><td>5</td><td>API 設計</td><td><code>05_api.md</code></td></tr>
+  <tr><td>6</td><td>システム構成</td><td><code>06_architecture.md</code></td></tr>
+  <tr><td>付録</td><td>未決事項チェックリスト</td><td>各ファイルの未決事項</td></tr>
+</table>
+
+<h3>前提</h3>
+<table>
+  <tr><th>開発期間</th><td>20日間</td><th>目的</th><td>プロトタイプの発表</td></tr>
+  <tr><th>MVP の対象</th><td>ビンディング（自転車）／登山／ゴルフ／ウインタースポーツ／マリン／キャンプ（最初の1周は登山だけ）</td><th>参考アプリ</th><td>スニーカーダンク（モデルごと型）</td></tr>
+  <tr><th>技術</th><td colspan="3">React（Vercel）／ Python・FastAPI（Cloud Run）／ MySQL（Cloud SQL）／ Firebase Authentication ／ Gemini API（任意）</td></tr>
+</table>
+
+<h3>優先度の記号</h3>
+<p><span class="badge must">Must</span> MVP に必ず入れる　<span class="badge should">Should</span> 余裕があれば　<span class="badge could">Could</span> 将来像　<span class="badge open">未決</span> まだ決まっていない</p>
+
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div></div>
+
+<!-- Step 1 -->
+<section>
+<h2><span class="step">Step 1</span>コンセプト<span class="file">01_concept.md</span></h2>
+<p><b>一言でいうと</b>：レジャー・スポーツを始める人が<b>サイズの合う中古シューズを安心して買え</b>、不要になったシューズを<b>入力するだけで適正価格で売れる</b>フリマアプリ。</p>
+<p class="lead">着想：ビンディングシューズをフリマで買おうとしたが、サイズが合うか分からず買えなかった体験。</p>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    B["買い手<br/>スポーツを始める人"]
+    S["売り手<br/>使わなくなった人"]
+    APP(["アプリ"])
+    B -- "足の情報を登録" --> APP
+    APP -- "サイズに合う靴だけ表示<br/>サイズの換算" --> B
+    B -- "届いたらフィット報告" --> APP
+    S -- "モデル・状態・写真で出品" --> APP
+    APP -- "予測価格を提示" --> S
+</pre>
+<div class="cap">提供価値の全体像。フィット報告が貯まるほど精度が上がる仕組み</div>
+</div>
+
+<div class="grid2">
+  <div class="card"><h4>買い手にうれしいこと</h4><ul><li>自分の足に合う靴だけに絞り込める</li><li>出品の表記サイズが実際どれくらいか分かる</li></ul></div>
+  <div class="card"><h4>売り手にうれしいこと</h4><ul><li>入力するだけで適正価格が分かる（MVP）</li><li>将来：写真だけで状態判定と価格提示</li></ul></div>
+</div>
+
+<h3>MVP と拡張</h3>
+<table>
+  <tr><th>区分</th><th>内容</th></tr>
+  <tr><td><span class="badge must">MVP</span></td><td>登録・ログイン ／ 足の情報 ／ 出品 ／ 予測価格（教師あり） ／ 検索・サイズ絞り込み（ルールベース） ／ 購入 ／ サイズの換算表示 ／ フィット報告 ／ 教師なし学習の機能</td></tr>
+  <tr><td><span class="badge should">拡張 1</span></td><td>写真から靴の状態を判定する</td></tr>
+  <tr><td><span class="badge could">拡張 2</span></td><td>足の写真から足長・足幅・甲の高さを計測し、合う靴をおすすめする</td></tr>
+  <tr><td><span class="badge could">拡張 3</span></td><td>対象競技の拡大（ランニング・ボルダリングなど、6つ以外）</td></tr>
+</table>
+
+<h3>主なリスクと対応</h3>
+<table>
+  <tr><th>リスク</th><th>対応</th></tr>
+  <tr><td>状態ラベル付きの靴の画像データがない</td><td>写真からの状態判定は拡張扱い。MVP は入力データからの価格予測</td></tr>
+  <tr><td>足と靴のフィットのデータがない</td><td>MVP はサイズ表＋ブランド・モデル別の補正表。フィット報告で自前のデータを貯める</td></tr>
+  <tr><td>用途ごとに見ると学習データが少ない</td><td>学習はスポーツシューズ全般で行う</td></tr>
+</table>
+
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div></div>
+</section>
+
+<!-- Step 2 -->
+<section>
+<h2><span class="step">Step 2</span>要件定義<span class="file">02_requirements.md</span></h2>
+<p class="lead">ストーリーは「理想（発表で語る姿）」と「MVP（20日で作るもの）」の2段で書いている。1人の会員が買い手にも売り手にもなれる。</p>
+
+<h3>代表的なユーザーストーリー</h3>
+<table>
+  <tr><th style="width:14mm">ID</th><th>ストーリー</th><th>理想</th><th>MVP</th></tr>
+  <tr><td>US-03</td><td>足の情報を登録したい</td><td>カメラで撮ると自動計測</td><td>足長・足幅・普段の靴を手入力</td></tr>
+  <tr><td>US-12</td><td>用途や状態を入れるだけで欲しい靴を見つけたい</td><td>足に合う靴がすぐ出てくる</td><td>用途・状態などで検索・絞り込み</td></tr>
+  <tr><td>US-13</td><td>足に合う靴だけに絞り込みたい</td><td>合う確率の高い順に並ぶ</td><td>「サイズに合う」絞り込み（初期オン）</td></tr>
+  <tr><td>US-15</td><td>少ない操作で購入まで進みたい</td><td colspan="2">クリック数・ページの開き直しが少ない</td></tr>
+  <tr><td>US-21</td><td>靴を出品したい</td><td>ブランドと写真だけで状態判定と価格提示</td><td>必須項目を入力（タグの写真も必須）</td></tr>
+  <tr><td>US-22</td><td>適正な価格を知りたい</td><td>「すぐ売る／高く売る」別の価格</td><td>予測価格を1つ表示（教師あり学習）</td></tr>
+  <tr><td>US-17</td><td>届いた靴が合ったか報告したい</td><td>報告が他の人に役立つ</td><td>到着後に長さ・幅を入力</td></tr>
+</table>
+
+<h3>機能一覧</h3>
+<table>
+  <tr><th style="width:12mm">ID</th><th>機能</th><th style="width:16mm">優先度</th><th style="width:12mm">ID</th><th>機能</th><th style="width:16mm">優先度</th></tr>
+  <tr><td>F-01</td><td>会員登録</td><td><span class="badge must">Must</span></td><td>F-11</td><td>出品の編集・削除</td><td><span class="badge must">Must</span></td></tr>
+  <tr><td>F-02</td><td>ログイン・ログアウト</td><td><span class="badge must">Must</span></td><td>F-12</td><td>マイページ</td><td><span class="badge must">Must</span></td></tr>
+  <tr><td>F-03</td><td>足の情報の登録・編集</td><td><span class="badge must">Must</span></td><td>F-13</td><td>発送・到着ボタン</td><td><span class="badge must">Must</span></td></tr>
+  <tr><td>F-04</td><td>商品一覧（ログイン不要）</td><td><span class="badge must">Must</span></td><td>F-14</td><td>フィット報告（長さ・幅）</td><td><span class="badge must">Must</span></td></tr>
+  <tr><td>F-05</td><td>検索・絞り込み</td><td><span class="badge must">Must</span></td><td>F-15</td><td>教師なし学習の機能</td><td><span class="badge must">Must</span></td></tr>
+  <tr><td>F-06</td><td>「サイズに合う」絞り込み</td><td><span class="badge must">Must</span></td><td>F-16</td><td>目的別の価格提示</td><td><span class="badge should">Should</span></td></tr>
+  <tr><td>F-07</td><td>商品詳細（サイズ換算つき）</td><td><span class="badge must">Must</span></td><td>F-20</td><td>タグの読み取り（Gemini）</td><td><span class="badge should">Should</span></td></tr>
+  <tr><td>F-08</td><td>購入（売り切れ管理）</td><td><span class="badge must">Must</span></td><td>F-17</td><td>写真からの状態判定</td><td><span class="badge could">Could</span></td></tr>
+  <tr><td>F-09</td><td>出品</td><td><span class="badge must">Must</span></td><td>F-18</td><td>足の写真からの計測</td><td><span class="badge could">Could</span></td></tr>
+  <tr><td>F-10</td><td>予測価格の表示（教師あり）</td><td><span class="badge must">Must</span></td><td>F-19</td><td>フィット報告の集計表示</td><td><span class="badge could">Could</span></td></tr>
+</table>
+
+<h3>取引の状態の流れ（メルカリと同じイメージ）</h3>
+<div class="diagram">
+<pre class="mermaid">
+stateDiagram-v2
+    direction LR
+    state "出品中" as on_sale
+    state "購入済み" as purchased
+    state "発送済み" as shipped
+    state "到着済み" as delivered
+    state "フィット報告済み" as reported
+    state "削除" as deleted
+    [*] --> on_sale : 売り手が出品
+    on_sale --> purchased : 買い手が購入
+    purchased --> shipped : 売り手が発送ボタン
+    shipped --> delivered : 買い手が到着ボタン
+    delivered --> reported : 長さ・幅を入力
+    on_sale --> deleted : 売り手が削除
+</pre>
+<div class="cap">発送・到着は仮想のボタン。到着後にフィット報告へ進む</div>
+</div>
+
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div><div class="ln"></div></div>
+</section>
+
+<!-- Step 2 続き：出品項目 -->
+<section>
+<h2><span class="step">Step 2</span>要件定義（続き）：出品の入力項目と状態ランク</h2>
+<div class="grid2">
+<div>
+<h3>出品時の入力項目</h3>
+<table>
+  <tr><th>項目</th><th>必須</th><th>備考</th></tr>
+  <tr><td>ブランド・モデル</td><td>必須</td><td>一覧から選ぶ。ない場合は「その他」で自由入力</td></tr>
+  <tr><td>表記サイズ</td><td>必須</td><td>サイズの換算に使う</td></tr>
+  <tr><td>用途</td><td>自動</td><td>モデルから自動。「その他」のときだけ選ぶ</td></tr>
+  <tr><td>状態</td><td>必須</td><td>A〜D の4段階</td></tr>
+  <tr><td>写真</td><td>必須</td><td>枚数は <span class="badge open">未決</span></td></tr>
+  <tr><td>サイズタグの写真</td><td>必須</td><td>選び間違いの防止・読み取り</td></tr>
+  <tr><td>価格</td><td>必須</td><td>予測価格を参考にする</td></tr>
+  <tr><td>説明文</td><td>任意</td><td></td></tr>
+</table>
+</div>
+<div>
+<h3>状態ランク（A〜D）</h3>
+<table>
+  <tr><th style="width:14mm">ランク</th><th>定義（書き込み用）</th></tr>
+  <tr><td>A</td><td style="height:9mm"></td></tr>
+  <tr><td>B</td><td style="height:9mm"></td></tr>
+  <tr><td>C</td><td style="height:9mm"></td></tr>
+  <tr><td>D</td><td style="height:9mm"></td></tr>
+</table>
+<h3>用途の選択肢（右は2階層目の書き込み用）</h3>
+<table>
+  <tr><td style="height:8mm">ビンディング（自転車）</td><td style="width:60%"></td></tr>
+  <tr><td style="height:8mm">登山</td><td style="width:60%"></td></tr>
+  <tr><td style="height:8mm">ゴルフ</td><td style="width:60%"></td></tr>
+  <tr><td style="height:8mm">ウインタースポーツ</td><td style="width:60%"></td></tr>
+  <tr><td style="height:8mm">マリン</td><td style="width:60%"></td></tr>
+  <tr><td style="height:8mm">キャンプ</td><td style="width:60%"></td></tr>
+</table>
+</div>
+</div>
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div></div>
+</section>
+
+<!-- Step 3 -->
+<section>
+<h2><span class="step">Step 3</span>画面設計<span class="file">03_screens.md</span></h2>
+<p><b>方針</b>：スニーカーダンク型（モデルごとに1ページ）。参考にしたい点は <b>①絞り込みの精度</b> と <b>②画像を見て自分でサイズ・ブランドを確かめなくてよいこと</b>。</p>
+
+<div class="diagram">
+<pre class="mermaid">
+flowchart TD
+    S01["S-01 ホーム"] --> S02["S-02 検索結果<br/>モデルの一覧"]
+    S02 --> S03["S-03 モデル詳細<br/>合うサイズ・サイズ表"]
+    S03 --> S04["S-04 出品詳細<br/>写真・タグ写真"]
+    S04 -- "購入する" --> S05["S-05 購入確認"]
+    S05 --> S06["S-06 購入完了"]
+    S06 --> S11["S-11 取引画面<br/>発送・到着・報告"]
+    S05 -. "未ログイン" .-> S08["S-08 ログイン"]
+    S08 <--> S07["S-07 会員登録"]
+    S07 --> S09["S-09 足の情報"]
+    S01 --> S10["S-10 マイページ"]
+    S10 --> S09
+    S10 --> S11
+    S10 --> S15["S-15 出品の編集"]
+    S01 -- "出品する" --> S12["S-12 モデルを選ぶ<br/>タグを撮影"]
+    S12 --> S13["S-13 詳細の入力<br/>予測価格を表示"]
+    S13 --> S14["S-14 出品完了"]
+</pre>
+<div class="cap">ホームから購入完了まで画面遷移5回</div>
+</div>
+
+<h3>画面一覧</h3>
+<table>
+  <tr><th>ID</th><th>画面</th><th>ログイン</th><th>ID</th><th>画面</th><th>ログイン</th></tr>
+  <tr><td>S-01</td><td>ホーム</td><td>不要</td><td>S-09</td><td>足の情報の登録・編集</td><td>必要</td></tr>
+  <tr><td>S-02</td><td>検索結果（モデルの一覧）</td><td>不要</td><td>S-10</td><td>マイページ</td><td>必要</td></tr>
+  <tr><td>S-03</td><td>モデル詳細</td><td>不要</td><td>S-11</td><td>取引画面</td><td>必要</td></tr>
+  <tr><td>S-04</td><td>出品詳細</td><td>不要</td><td>S-12</td><td>出品：モデルを選ぶ</td><td>必要</td></tr>
+  <tr><td>S-05</td><td>購入確認</td><td>必要</td><td>S-13</td><td>出品：詳細の入力</td><td>必要</td></tr>
+  <tr><td>S-06</td><td>購入完了</td><td>必要</td><td>S-14</td><td>出品完了</td><td>必要</td></tr>
+  <tr><td>S-07</td><td>会員登録</td><td>不要</td><td>S-15</td><td>出品の編集</td><td>必要</td></tr>
+  <tr><td>S-08</td><td>ログイン</td><td>不要</td><td></td><td></td><td></td></tr>
+</table>
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div><div class="ln"></div></div>
+</section>
+
+<!-- Step 3 続き：主要画面 -->
+<section>
+<h2><span class="step">Step 3</span>画面設計（続き）：主な画面の中身</h2>
+<div class="grid2">
+  <div class="card"><h4>S-01 ホーム</h4><ul><li>検索バー</li><li>用途の選択・状態の選択（A〜D）</li><li>「サイズに合う靴だけ」切り替え（初期オン）</li><li>出品ボタン・マイページ</li></ul></div>
+  <div class="card"><h4>S-02 検索結果</h4><ul><li>モデルのカード（画像・名前・最安値・出品数）</li><li>その場で条件を変更できる（開き直し不要）</li><li>並び替え（安い順・新着順）</li></ul></div>
+  <div class="card"><h4>S-03 モデル詳細</h4><ul><li>メーカーの公式画像・ブランド・用途・ワイドの有無</li><li><b>あなたに合うサイズ</b>（例：足長 26.5 → 42.5）</li><li>サイズ表、合うサイズの出品一覧（安い順）</li><li>フィット報告の集計 <span class="badge could">Could</span></li></ul></div>
+  <div class="card"><h4>S-04 出品詳細</h4><ul><li>売り手の写真・<b>サイズタグの写真</b></li><li>表記サイズと換算値・状態ランク</li><li>価格・説明文・売り手</li><li>自分の足に合うかの表示・購入ボタン</li></ul></div>
+  <div class="card"><h4>S-11 取引画面</h4><ul><li>購入済み：売り手が「発送した」</li><li>発送済み：買い手が「受け取った」</li><li>到着済み：買い手がフィット報告（長さ・幅）</li></ul></div>
+  <div class="card"><h4>S-12 / S-13 出品</h4><ul><li>タグの写真を撮る（必須）</li><li>読み取った候補を確定 <span class="badge should">Should</span>、または一覧から選ぶ</li><li>一覧にないときは「その他」</li><li>状態・写真・価格（予測価格を表示）</li></ul></div>
+</div>
+<h3>手書きの画面ラフ用</h3>
+<div class="grid2">
+  <div class="card" style="height:62mm"><span class="legend">画面：</span></div>
+  <div class="card" style="height:62mm"><span class="legend">画面：</span></div>
+</div>
+</section>
+
+<!-- Step 4 -->
+<section>
+<h2><span class="step">Step 4</span>データ設計<span class="file">04_database.md</span></h2>
+<p class="lead">DB は MySQL。認証は Firebase のため、パスワードは持たない。画像は Cloud Storage に置き、DB には URL だけ。</p>
+<div class="diagram">
+<pre class="mermaid">
+erDiagram
+  users ||--o| foot_profiles : "持つ"
+  users ||--o{ reference_shoes : "登録する"
+  users ||--o{ listings : "出品する"
+  users ||--o{ orders : "購入する"
+  brands ||--o{ shoe_models : "持つ"
+  brands ||--o{ size_charts : "共通の表"
+  brands ||--o{ reference_shoes : ""
+  shoe_models ||--o{ size_charts : "独自の表"
+  shoe_models ||--o{ listings : "出品される"
+  purposes ||--o{ shoe_models : "分類する"
+  condition_ranks ||--o{ listings : "評価する"
+  listings ||--|{ listing_images : "1枚以上"
+  listings ||--o| orders : "売れたら1件"
+  orders ||--o| fit_reports : "到着後に1件"
+  users {
+    int id PK
+    string firebase_uid
+    string nickname
+  }
+  foot_profiles {
+    int user_id PK
+    float foot_length
+    string foot_width
+  }
+  reference_shoes {
+    int id PK
+    int user_id FK
+    int brand_id FK
+    string size_label
+  }
+  brands {
+    int id PK
+    string name
+  }
+  shoe_models {
+    int id PK
+    int brand_id FK
+    int purpose_id FK
+    string name
+    string model_code
+    bool is_wide
+  }
+  size_charts {
+    int id PK
+    int brand_id FK
+    int model_id FK
+    string size_label
+    float foot_length_min
+    float foot_length_max
+  }
+  purposes {
+    int id PK
+    string name
+  }
+  condition_ranks {
+    string rank PK
+    string description
+  }
+  listings {
+    int id PK
+    int seller_id FK
+    int model_id FK
+    string size_label
+    string condition_rank FK
+    int price
+    int predicted_price
+    string status
+  }
+  listing_images {
+    int id PK
+    int listing_id FK
+    string url
+    string kind
+  }
+  orders {
+    int id PK
+    int listing_id FK
+    int buyer_id FK
+    int price
+    string status
+  }
+  fit_reports {
+    int id PK
+    int order_id FK
+    string length_fit
+    string width_fit
+    float foot_length_at_report
+  }
+</pre>
+<div class="cap">足の寸法・サイズの型と単位は未決（OPEN-D7）。ここでは仮に float と表記</div>
+</div>
+<p class="legend">記号の読み方：<code>||</code> ちょうど1件　<code>o|</code> 0件か1件　<code>o{</code> 0件以上　<code>|{</code> 1件以上（相手側の端を見る）</p>
+</section>
+
+<!-- Step 4 続き -->
+<section>
+<h2><span class="step">Step 4</span>データ設計（続き）：テーブルの役割と設計のポイント</h2>
+<table>
+  <tr><th>区分</th><th>テーブル</th><th>内容</th></tr>
+  <tr><td rowspan="3">会員</td><td><code>users</code></td><td>会員（Firebase の ID・ニックネーム）</td></tr>
+  <tr><td><code>foot_profiles</code></td><td>足の情報（1人1件）</td></tr>
+  <tr><td><code>reference_shoes</code></td><td>普段履いている靴（adidas など大手のみ）</td></tr>
+  <tr><td rowspan="5">マスタ</td><td><code>brands</code></td><td>ブランド</td></tr>
+  <tr><td><code>shoe_models</code></td><td>靴のモデル。用途・型番・ワイドかどうかを持つ</td></tr>
+  <tr><td><code>size_charts</code></td><td>サイズ表（表記サイズ ⇔ 足長）。ブランド共通とモデル独自。モデル独自を優先</td></tr>
+  <tr><td><code>purposes</code></td><td>用途の選択肢</td></tr>
+  <tr><td><code>condition_ranks</code></td><td>状態ランク A〜D</td></tr>
+  <tr><td rowspan="4">取引</td><td><code>listings</code></td><td>出品。「その他」は model_id が空で、名前を文字で持つ</td></tr>
+  <tr><td><code>listing_images</code></td><td>写真（通常・サイズタグ）</td></tr>
+  <tr><td><code>orders</code></td><td>購入と取引の状態</td></tr>
+  <tr><td><code>fit_reports</code></td><td>フィット報告（報告時の足の寸法も写す）</td></tr>
+  <tr><td>ビュー</td><td><code>price_evaluations</code></td><td>予測価格・売れた価格・出品期間のまとめ（データを持たず毎回計算）</td></tr>
+</table>
+
+<h3>設計のポイント</h3>
+<table>
+  <tr><th style="width:44mm">ポイント</th><th>内容</th></tr>
+  <tr><td>二重購入の防止</td><td><code>orders.listing_id</code> を UNIQUE にし、「出品を sold に変える」と「orders に1行入れる」を1つのトランザクションで行う</td></tr>
+  <tr><td>フィット報告は学習データ</td><td>「足の寸法 × モデル × サイズ × 合ったか」が1行で残る。自前のデータという強み</td></tr>
+  <tr><td>価格の評価はビュー</td><td>同じ情報を2か所に持たず、予測の精度や売れるまでの日数を集計できる</td></tr>
+</table>
+
+<h3>具体例：1足の靴が売れるまで</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    M["マスタ<br/>ブランドA 登山靴モデルA<br/>42.5 = 26.5〜26.8cm"] --> L["listings<br/>Aさんが 42.5・B を<br/>9,000円で出品"]
+    F["foot_profiles<br/>Bさんの足長 26.6cm"] --> J{"サイズに合う？"}
+    L --> J
+    J -- "はい" --> O["orders<br/>Bさんが購入"]
+    O --> R["fit_reports<br/>長さ ちょうど<br/>幅 きつい"]
+</pre>
+</div>
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div><div class="ln"></div></div>
+</section>
+
+<!-- Step 5 -->
+<section>
+<h2><span class="step">Step 5</span>API 設計<span class="file">05_api.md</span></h2>
+<p class="lead">FastAPI。URL の先頭は <code>/api/v1</code>。ログインが必要な API は、Firebase の ID トークンをヘッダーに付けて送る。</p>
+<table>
+  <tr><th style="width:12mm">ID</th><th style="width:14mm">方法</th><th>URL</th><th>内容</th><th style="width:14mm">ログイン</th></tr>
+  <tr><td colspan="5"><b>会員・足の情報</b></td></tr>
+  <tr><td>A-01</td><td>POST</td><td><code>/users</code></td><td>会員登録（ニックネーム）</td><td>必要</td></tr>
+  <tr><td>A-02</td><td>GET</td><td><code>/users/me</code></td><td>自分の会員情報</td><td>必要</td></tr>
+  <tr><td>A-03/04</td><td>GET/PUT</td><td><code>/users/me/foot-profile</code></td><td>足の情報の取得・更新</td><td>必要</td></tr>
+  <tr><td>A-05〜07</td><td>GET/POST/DEL</td><td><code>/users/me/reference-shoes</code></td><td>普段の靴の一覧・追加・削除</td><td>必要</td></tr>
+  <tr><td colspan="5"><b>マスタ</b></td></tr>
+  <tr><td>A-11〜14</td><td>GET</td><td><code>/brands</code> <code>/brands/{id}/models</code> <code>/purposes</code> <code>/condition-ranks</code></td><td>選択肢の取得</td><td>不要</td></tr>
+  <tr><td colspan="5"><b>検索・閲覧</b></td></tr>
+  <tr><td>A-21</td><td>GET</td><td><code>/models/search</code></td><td>モデルの検索（用途・状態・価格・サイズに合う）</td><td>任意</td></tr>
+  <tr><td>A-22</td><td>GET</td><td><code>/models/{id}</code></td><td>モデル詳細（合うサイズ・サイズ表・出品）</td><td>任意</td></tr>
+  <tr><td>A-23</td><td>GET</td><td><code>/listings/{id}</code></td><td>出品詳細</td><td>任意</td></tr>
+  <tr><td colspan="5"><b>出品</b></td></tr>
+  <tr><td>A-31</td><td>POST</td><td><code>/images</code></td><td>画像のアップロード</td><td>必要</td></tr>
+  <tr><td>A-32</td><td>POST</td><td><code>/listings/tag-recognition</code></td><td>タグの読み取り（Gemini） <span class="badge should">Should</span></td><td>必要</td></tr>
+  <tr><td>A-33</td><td>POST</td><td><code>/listings/price-prediction</code></td><td>予測価格（教師あり学習）</td><td>必要</td></tr>
+  <tr><td>A-34〜36</td><td>POST/PUT/DEL</td><td><code>/listings</code> <code>/listings/{id}</code></td><td>出品・編集・削除</td><td>必要</td></tr>
+  <tr><td colspan="5"><b>購入・取引・マイページ</b></td></tr>
+  <tr><td>A-41</td><td>POST</td><td><code>/listings/{id}/purchase</code></td><td>購入する</td><td>必要</td></tr>
+  <tr><td>A-42〜45</td><td>GET/POST</td><td><code>/orders/{id}</code> <code>…/ship</code> <code>…/deliver</code> <code>…/fit-report</code></td><td>取引の詳細・発送・到着・フィット報告</td><td>必要</td></tr>
+  <tr><td>A-51/52</td><td>GET</td><td><code>/users/me/listings</code> <code>/users/me/orders</code></td><td>自分の出品・購入の一覧</td><td>必要</td></tr>
+  <tr><td>A-61</td><td colspan="3">教師なし学習（テーマが決まってから設計）</td><td><span class="badge open">未決</span></td></tr>
+</table>
+
+<h3>エラーの種類</h3>
+<table>
+  <tr><th>400</th><td>入力が正しくない</td><th>401</th><td>ログインしていない</td><th>403</th><td>権限がない</td></tr>
+  <tr><th>404</th><td>見つからない</td><th>409</th><td>売り切れ・状態がぶつかった</td><th>500</th><td>サーバーの問題</td></tr>
+</table>
+</section>
+
+<!-- Step 5 続き -->
+<section>
+<h2><span class="step">Step 5</span>API 設計（続き）：購入の処理の流れ</h2>
+<div class="diagram">
+<pre class="mermaid">
+sequenceDiagram
+    participant FE as React
+    participant FA as Firebase
+    participant BE as FastAPI
+    participant DB as MySQL
+    FE->>FA: ログイン
+    FA-->>FE: ID トークン
+    FE->>BE: POST /listings/500/purchase（トークン付き）
+    BE->>FA: トークンを確認
+    FA-->>BE: firebase_uid
+    BE->>DB: トランザクション開始
+    BE->>DB: 出品中なら sold に変更
+    BE->>DB: orders に1行追加
+    alt 成功
+        DB-->>BE: OK
+        BE-->>FE: 201 order_id
+    else すでに売り切れ・同時購入で負けた
+        DB-->>BE: 失敗（全部取り消し）
+        BE-->>FE: 409 売り切れ
+    end
+</pre>
+<div class="cap">ログインの確認と二重購入の防止を、1枚で示したもの</div>
+</div>
+
+<h3>主な API の入出力（例）</h3>
+<div class="grid2">
+  <div class="card"><h4>A-33 予測価格</h4><p class="legend">送る</p><code>{ model_id: 10, size_label: "42.5", condition_rank: "B" }</code><p class="legend" style="margin-top:2mm">返る</p><code>{ predicted_price: 9500 }</code></div>
+  <div class="card"><h4>A-45 フィット報告</h4><p class="legend">送る</p><code>{ length_fit: "just", width_fit: "tight" }</code><p class="legend" style="margin-top:2mm">備考</p><p>報告時の足の寸法はバックエンドが写す。到着前・報告済みなら 409</p></div>
+</div>
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div></div>
+</section>
+
+<!-- Step 6 -->
+<section>
+<h2><span class="step">Step 6</span>システム構成<span class="file">06_architecture.md</span></h2>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    U["利用者のブラウザ"]
+    subgraph V["Vercel"]
+        FE["React"]
+    end
+    subgraph G["Google Cloud（Firebase と同じプロジェクト）"]
+        BE["Cloud Run<br/>FastAPI<br/>＋学習済みモデル"]
+        DB[("Cloud SQL<br/>MySQL")]
+        GCS["Cloud Storage<br/>画像"]
+        SM["Secret Manager<br/>パスワード・APIキー"]
+    end
+    FA["Firebase<br/>Authentication"]
+    GM["Gemini API<br/>タグの読み取り"]
+    U --> FE
+    FE -- "ログイン" --> FA
+    FE -- "API＋IDトークン" --> BE
+    BE -- "トークン確認" --> FA
+    BE --> DB
+    BE --> GCS
+    BE -.-> GM
+    BE -. "起動時に読む" .-> SM
+    U -. "画像を表示" .-> GCS
+</pre>
+<div class="cap">Gemini は任意（点線）。API キーはバックエンドだけが持つ</div>
+</div>
+
+<h3>機械学習の置き場所：学習と推論を分ける</h3>
+<div class="diagram">
+<pre class="mermaid">
+flowchart LR
+    subgraph C["学習（Google Colab）"]
+        D["MerRec など"] --> P["前処理"] --> T["学習"] --> MF["モデルのファイル"]
+    end
+    subgraph R["推論（Cloud Run の API）"]
+        API["A-33 予測価格"] --> LD["モデルを読み込んで予測"]
+    end
+    MF -- "API に同梱" --> LD
+    S13["出品画面 S-13"] --> API
+</pre>
+</div>
+
+<div class="grid2">
+<div>
+<h3>リポジトリの構成</h3>
+<table>
+  <tr><td><code>docs/</code></td><td>設計書</td></tr>
+  <tr><td><code>hackathon-frontend/</code></td><td>React</td></tr>
+  <tr><td><code>hackathon-backend/api/routers</code></td><td>API の窓口</td></tr>
+  <tr><td><code>hackathon-backend/api/services</code></td><td>処理のルール</td></tr>
+  <tr><td><code>hackathon-backend/api/repositories</code></td><td>DB の読み書き</td></tr>
+  <tr><td><code>hackathon-backend/api/ml</code></td><td>モデルの読み込み・予測</td></tr>
+  <tr><td><code>ml/</code></td><td>学習用のコード</td></tr>
+</table>
+</div>
+<div>
+<h3>開発環境と本番環境</h3>
+<table>
+  <tr><th></th><th>開発</th><th>本番</th></tr>
+  <tr><td>React</td><td>localhost:3000</td><td>Vercel</td></tr>
+  <tr><td>API</td><td>localhost:8000</td><td>Cloud Run</td></tr>
+  <tr><td>DB</td><td>Docker の MySQL</td><td>Cloud SQL</td></tr>
+  <tr><td>秘密の情報</td><td><code>.env</code></td><td>Secret Manager</td></tr>
+</table>
+</div>
+</div>
+<p><b>最初の作業</b>：「Hello」を返す API を Cloud Run にデプロイし、Vercel の React から呼べることを確認する（CORS の設定もここで済ませる）。</p>
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div></div>
+</section>
+
+<!-- 付録 -->
+<section>
+<h2><span class="step">付録</span>未決事項チェックリスト</h2>
+<p class="lead">決まったらチェックを入れ、右の欄に答えを書き込む。</p>
+<table>
+  <tr><th style="width:6mm"></th><th style="width:18mm">ID</th><th>内容</th><th style="width:62mm">答え</th></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-11</td><td>用途の2階層目を作るか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-12</td><td>キャンプに含める靴</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-02</td><td>状態ランク A〜D の定義</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-03</td><td>足の情報は登録時に必須か。普段の靴は1足か複数か</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-04</td><td>モデル・サイズ・価格を必須にするかの確認。写真の枚数</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-05</td><td>「少ない操作」の目標値（例：〇クリック以内）</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-06</td><td>ゲスト・足の情報が未登録の人への「サイズに合う」の表示</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-07</td><td>売れた後の出品は編集・削除できないようにするか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-08</td><td>教師なし学習のテーマ（データ調査の結果を見て決める）</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-09</td><td>フィット報告は必須か。選択肢は3段階でよいか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-S1</td><td>「その他」の出品を検索結果のどこに出すか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-S2</td><td>「その他」の出品をサイズの絞り込みでどう扱うか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-S5</td><td>足幅の入力形式（mm か、普通／幅広の選択か）</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-D6</td><td>普段の靴として対応するブランド（adidas 以外）</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-D11</td><td>登山で最初に対応する靴のブランド（2〜3を提案）</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-D7</td><td>【保留】表記サイズを cm で保存するか。両方持つ案・範囲のどこを使うか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-D8</td><td>【後回し】MerRec などから初期データを入れる</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-D9</td><td>「その他」の出品のときだけ用途を選ばせるか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-D10</td><td>1つのモデルに複数の用途があるか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td></td><td style="height:9mm"></td><td></td></tr>
+  <tr><td><span class="check"></span></td><td></td><td style="height:9mm"></td><td></td></tr>
+</table>
+<div class="memo"><div class="label">メモ</div><div class="ln"></div><div class="ln"></div><div class="ln"></div><div class="ln"></div></div>
+</section>
+
+</div>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.min.js"></script>
+<script>
+  mermaid.initialize({
+    startOnLoad: true,
+    theme: 'base',
+    securityLevel: 'loose',
+    fontFamily: '"Noto Sans JP", "Hiragino Sans", sans-serif',
+    themeVariables: {
+      fontSize: '13px',
+      fontFamily: '"Noto Sans JP", "Hiragino Sans", sans-serif',
+      primaryColor: '#EEEDFE',
+      primaryBorderColor: '#534AB7',
+      primaryTextColor: '#26215C',
+      secondaryColor: '#E1F5EE',
+      tertiaryColor: '#F1EFE8',
+      lineColor: '#73726c',
+      textColor: '#3d3d3a',
+      clusterBkg: '#F8F7F3',
+      clusterBorder: '#B4B2A9',
+      noteBkgColor: '#FAEEDA',
+      actorBkg: '#EEEDFE',
+      actorBorder: '#534AB7',
+    },
+    er: { useMaxWidth: true },
+    flowchart: { useMaxWidth: true, htmlLabels: true },
+    sequence: { useMaxWidth: true },
+  });
+</script>
+</body>
+</html>
