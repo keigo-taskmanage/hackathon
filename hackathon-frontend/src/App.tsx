@@ -1,6 +1,7 @@
 import { Routes, Route } from "react-router-dom";
 import "./App.css";
 import Header from "./components/Header";
+import HelloCheck from "./components/HelloCheck"; // 疎通確認用（Phase 1 が終わったら消す）
 import HomePage from "./pages/HomePage";
 import SearchPage from "./pages/SearchPage";
 import ModelDetailPage from "./pages/ModelDetailPage";
@@ -16,6 +17,7 @@ function App() {
   return (
     <>
       <Header /> {/* Routes の外に置いたものは全ページに出る */}
+      <HelloCheck /> {/* 疎通確認用（Phase 1 が終わったら消す） */}
       <Routes>
         <Route path="/" element={<HomePage />} />
         <Route path="/search" element={<SearchPage />} />
