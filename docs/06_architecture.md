@@ -1,7 +1,7 @@
 # 06. システム構成
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-02 18:49
+> 最終更新: 2026-12-05 19:07
 > 関連: [04_database.md](04_database.md), [05_api.md](05_api.md)
 
 ## 0. 決まっていること（課題の指定）
@@ -111,16 +111,17 @@ hackathon/
 | | 開発（手元の PC） | 本番 |
 |---|---|---|
 | React | `npm start`（localhost:3000） | Vercel |
-| API | `uvicorn` などで起動（localhost:8000） | Cloud Run |
-| DB | Docker で立ち上げた MySQL | Cloud SQL |
+| API | `uvicorn --env-file .env` で起動（localhost:8000）。Python 3.13 | Cloud Run |
+| DB | Docker で立ち上げた MySQL（`hackathon-backend/compose.yaml`） | Cloud SQL |
 | 画像 | Cloud Storage（開発用のバケット）または手元のフォルダ | Cloud Storage |
 | 認証 | Firebase（同じプロジェクト） | Firebase |
 
 ### 環境ごとに変える設定（環境変数）
 | 設定 | 例 | 秘密か |
 |---|---|---|
-| DB の接続先・ユーザー名 | | |
-| DB のパスワード | | 秘密 |
+| DB の接続先 | 本番: `MYSQL_SOCKET`（Cloud SQL のソケット）／手元: `MYSQL_HOST`・`MYSQL_PORT`（Docker の MySQL） | |
+| DB のユーザー名・DB 名 | `MYSQL_USER`・`MYSQL_DATABASE` | |
+| DB のパスワード | `MYSQL_PWD` | 秘密 |
 | Gemini の API キー | | 秘密 |
 | 画像を保存するバケット名 | | |
 | 許可するフロントの URL（CORS） | localhost:3000 / Vercel の URL | |
@@ -159,3 +160,4 @@ hackathon/
 | 2026-11-29 | 学習は Google Colab で行う（OPEN-R3） | GPU やメモリを手元の PC に頼らずに使えるため |
 | 2026-11-29 | Google Cloud と Firebase は同じプロジェクトにまとめる（OPEN-R4） | Cloud Run から Firebase のトークン確認を少ない設定で行えるため |
 | 2026-12-02 | バックエンドのフォルダ構成を実物（`hackathon-backend/api/`）に合わせる | すでに動いている形を活かすため。まだないフォルダは「これから作る」と書いた |
+| 2026-12-05 | DB の環境変数の名前を書いた。本番はソケット（`MYSQL_SOCKET`）、手元はホストとポートでつなぐ | 手元の Docker の MySQL と本番の Cloud SQL を、同じコードで切り替えるため（back 共通が実装） |

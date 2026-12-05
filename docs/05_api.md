@@ -1,7 +1,7 @@
 # 05. API 設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-02 23:31
+> 最終更新: 2026-12-05 15:13
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md), [04_database.md](04_database.md)
 
 ## 0. 前提
@@ -84,7 +84,7 @@
 | 日時 | ISO 8601 の文字列（UTC） | `"2026-12-02T09:30:00Z"` |
 | 値がない | 項目を省かず `null` を入れる | `"description": null` |
 | 表記サイズ | 文字列 | `"42.5"` |
-| 足の長さ | 数値（cm）の仮置き。04 の OPEN-D7 で見直す | `26.5` |
+| 足の長さ・サイズの cm | 数値（cm、小数第1位まで） | `26.5` |
 
 決まった文字だけを使う項目:
 
@@ -313,12 +313,12 @@
     { "size_label": "42.5", "foot_length_min": 26.5, "foot_length_max": 26.8 }
   ],
   "listings": [
-    { "listing_id": 500, "size_label": "42.5", "condition_rank": "B", "price": 9000, "thumbnail_url": "https://..." }
+    { "listing_id": 500, "size_label": "42.5", "size_cm": 26.5, "condition_rank": "B", "price": 9000, "thumbnail_url": "https://..." }
   ]
 }
 ```
 - `my_fit_size` はログインして足の情報がある場合だけ値が入る（それ以外は null）
-- サイズの値・単位は 04 の OPEN-D7 が決まり次第見直す
+- `size_cm` は「その他」の出品では `null`。値の決め方は 04 の OPEN-D12
 
 ### A-23 出品詳細
 `GET /listings/500` → `ListingDetailResponse`
@@ -330,6 +330,7 @@
   "model_name": "登山靴モデルA",
   "purpose_name": "登山",
   "size_label": "42.5",
+  "size_cm": 26.5,
   "foot_length_min": 26.5,
   "foot_length_max": 26.8,
   "is_my_fit": true,
@@ -345,7 +346,7 @@
   ]
 }
 ```
-- 「その他」の出品は `model_id`・`foot_length_min`・`foot_length_max`・`is_my_fit` が `null`。ブランド名などは `other_*` の値を入れる
+- 「その他」の出品は `model_id`・`size_cm`・`foot_length_min`・`foot_length_max`・`is_my_fit` が `null`。ブランド名などは `other_*` の値を入れる
 - `is_my_fit` は、ゲストと足の情報が未登録の人も `null`。`is_mine` はゲストなら `false`
 
 ### A-31 画像のアップロード / A-32 サイズタグの読み取り
@@ -500,7 +501,7 @@ async def purchase_listing(
 
 このファイルだけの未決事項はなし。
 
-ほかの資料の未決事項で、ここの形が変わるもの: 04 の OPEN-D7（サイズの値）、03 の OPEN-S5（足幅）、02 の OPEN-09（フィット報告の選択肢）、02b（状態のスコア）
+ほかの資料の未決事項で、ここの形が変わるもの: 04 の OPEN-D12（size_cm の値の決め方）、03 の OPEN-S5（足幅）、02 の OPEN-09（フィット報告の選択肢）、02b（状態のスコア）
 
 ## 5. 決定ログ
 
@@ -514,3 +515,4 @@ async def purchase_listing(
 | 2026-12-02 | 詳細がなかった API の送る値・返る値を足した（3章）。Keigo が確認済み | 同上 |
 | 2026-12-02 | JSON の項目名は、フロントでも snake_case のまま使う | 変換する処理が要らず、バックと見比べやすいため |
 | 2026-12-02 | 足の情報が未登録のとき、A-03 は 200 で値を `null` にして返す（OPEN-API1） | 未登録は異常ではなく、フロントの処理が簡単になるため |
+| 2026-12-05 | 出品の一覧と出品詳細に `size_cm` を足した。`size_cm` はバックが計算するので、A-34 では送らない | 04 の OPEN-D7 の決定に合わせるため |

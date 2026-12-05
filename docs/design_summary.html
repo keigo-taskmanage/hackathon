@@ -352,6 +352,7 @@ erDiagram
     int user_id FK
     int brand_id FK
     string size_label
+    float size_cm
   }
   brands {
     int id PK
@@ -386,6 +387,7 @@ erDiagram
     int seller_id FK
     int model_id FK
     string size_label
+    float size_cm
     string condition_rank FK
     int price
     int predicted_price
@@ -412,7 +414,7 @@ erDiagram
     float foot_length_at_report
   }
 </pre>
-<div class="cap">足の寸法・サイズの型と単位は未決（OPEN-D7）。ここでは仮に float と表記</div>
+<div class="cap">足の寸法とサイズは cm の小数で持つ（OPEN-D7 決定）。出品は size_label と size_cm の両方を持つ</div>
 </div>
 <p class="legend">記号の読み方：<code>||</code> ちょうど1件　<code>o|</code> 0件か1件　<code>o{</code> 0件以上　<code>|{</code> 1件以上（相手側の端を見る）</p>
 </section>
@@ -627,7 +629,7 @@ flowchart LR
   <tr><td><span class="check"></span></td><td>OPEN-S5</td><td>足幅の入力形式（mm か、普通／幅広の選択か）</td><td></td></tr>
   <tr><td><span class="check"></span></td><td>OPEN-D6</td><td>普段の靴として対応するブランド（adidas 以外）</td><td></td></tr>
   <tr><td><span class="check"></span></td><td>OPEN-D11</td><td>登山で最初に対応する靴のブランド（2〜3を提案）</td><td></td></tr>
-  <tr><td><span class="check"></span></td><td>OPEN-D7</td><td>【保留】表記サイズを cm で保存するか。両方持つ案・範囲のどこを使うか</td><td></td></tr>
+  <tr><td><span class="check"></span></td><td>OPEN-D12</td><td>size_cm の値の決め方（サイズ表の cm の値か、範囲の下限か）</td><td></td></tr>
   <tr><td><span class="check"></span></td><td>OPEN-D8</td><td>【後回し】MerRec などから初期データを入れる</td><td></td></tr>
   <tr><td><span class="check"></span></td><td>OPEN-D9</td><td>「その他」の出品のときだけ用途を選ばせるか</td><td></td></tr>
   <tr><td><span class="check"></span></td><td>OPEN-D10</td><td>1つのモデルに複数の用途があるか</td><td></td></tr>

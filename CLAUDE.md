@@ -278,4 +278,15 @@ npm test       # テスト
 npm run build  # 本番用ビルド
 ```
 
-バックエンド（`hackathon-backend/`）: Keigo がバックエンドに触れてから追記する。
+バックエンド（`hackathon-backend/` で、この順に実行）:
+
+```bash
+docker compose up -d                                    # ① 手元の MySQL を起動（裏で動き続ける）
+source .venv/bin/activate                               # ② Python の仮想環境に入る
+uvicorn api.main:app --reload --port 8000 --env-file .env  # ③ API を起動（http://localhost:8000）
+```
+
+- **① を先に**: API は起動するときに MySQL につないでテーブルを作るので、MySQL が動いていないと③が失敗する
+- `--reload` … ファイルを保存すると API が自動で再起動する（手元の開発用）
+- 止めるとき: ③ は `Ctrl + C`、MySQL は `docker compose down`（データは残る）
+- 初めてのときだけ: `cp .env.example .env` で `.env` を作る（① と ③ の両方がこれを読む）
