@@ -46,6 +46,7 @@ HTTP_STATUS_TO_ERROR = {
     401: ("UNAUTHORIZED", "ログインしてください"),
     403: ("FORBIDDEN", "この操作をする権限がありません"),
     404: ("NOT_FOUND", "見つかりません"),
+    405: ("METHOD_NOT_ALLOWED", "この URL は、このメソッドでは使えません"),
     500: ("INTERNAL_ERROR", "サーバーでエラーが起きました"),
 }
 
@@ -78,7 +79,7 @@ async def handle_http_exception(request: Request, exc: Exception) -> Response:
     if exc.status_code in HTTP_STATUS_TO_ERROR:
         code, message = HTTP_STATUS_TO_ERROR[exc.status_code]
         return error_response(exc.status_code, code, message, headers=exc.headers)
-    # 1.7 にない status（405 など）は、設計相談で code が決まるまで FastAPI の初期の形で返す（08 2-1）
+    # 1.7 にない status は、設計相談で code が決まるまで FastAPI の初期の形で返す（08 2-1）
     return await http_exception_handler(request, exc)
 
 
