@@ -2,3 +2,5 @@ fastapi[standard]
 sqlalchemy[asyncio]
 asyncmy
 cryptography
+alembic
+python-dotenv

@@ -7,7 +7,8 @@
 
 ## 1. プロジェクト概要
 
-- **何を作るか**: レジャー・スポーツ用の中古シューズのフリマアプリ（MVP は自転車用ビンディングシューズ）
+- **何を作るか**: レジャー・スポーツ用の中古シューズのフリマアプリ
+  - MVP の対象はビンディング（自転車）／登山／ゴルフ／ウインタースポーツ／マリン／キャンプの6つ。**最初の1周は登山だけ**で作る（詳しくは `docs/01_concept.md`）
   - 買い手: 足のサイズを登録し、「実際に合いそうか」で商品を絞り込める
   - 売り手: 商品情報を入力するだけで適正価格が提示される
 - **目的**: 製品ではなく、ハッカソンで**プロトタイプを発表する**こと。MVP を確実に動かすことを優先する
@@ -43,10 +44,13 @@
 | `docs/00b_demand_research.md` | 需要調査 |
 | `docs/01_concept.md` | コンセプト |
 | `docs/02_requirements.md` | 要件（機能 ID: F-xx） |
+| `docs/02b_condition_scoring.md` | 状態の判定ロジック（実用度スコア）。`02` 6章の詳しい版。**テスト前の案で、変わることがある** |
 | `docs/03_screens.md` | 画面設計（画面 ID: S-xx） |
 | `docs/04_database.md` | データベース設計 |
 | `docs/05_api.md` | API 設計（API ID: A-xx）。**フロントとバックのやり取りの形はここで決める** |
 | `docs/06_architecture.md` | システム構成 |
+| `docs/08_progress.md` | 進捗（今どの Phase か、作業ごとの状態、見つかった問題）。書くのは設計相談チャット |
+| `docs/design_summary.html` | 印刷用の設計まとめ（2026-12-02 時点）。**正は各 `.md` のほう**なので、作業チャットはこれを見て作らない |
 
 ---
 
@@ -129,7 +133,7 @@
 | front S-10 マイページ | S-10 | F-12 | A-02, A-51, A-52 | `MyPage.tsx` |
 | front S-11 取引画面 | S-11 | F-13, F-14 | A-42〜A-45 | （未作成） |
 | front S-12 出品：モデル選択 | S-12 | F-09, F-20 | A-11, A-12, A-31, A-32 | （未作成） |
-| front S-13 出品：詳細入力 | S-13 | F-09, F-10, F-16 | A-13, A-14, A-31, A-33, A-34（＋`02` 5〜6章） | （未作成） |
+| front S-13 出品：詳細入力 | S-13 | F-09, F-10, F-16 | A-13, A-14, A-31, A-33, A-34（＋`02` 5〜6章、`02b`） | （未作成） |
 | front S-14/15 出品完了・編集 | S-14 / S-15 | F-09, F-11 | A-35, A-36 | （未作成） |
 
 - 「機能」は `docs/02_requirements.md` 4章の表、「API」は `docs/05_api.md` 2章の表（詳細があるものは3章も）を見る
@@ -167,16 +171,32 @@ front チャットと同じルールで動く。
 
 | チャット | API（`05` 2〜3章） | テーブル（`04` 3章） |
 |---|---|---|
-| back 共通 | ― | 全体（`04` 1〜2章） |
+| back 共通 | ―（＋`06` 5章「DB の変更の流れ」） | 全体（`04` 1〜2章） |
 | back 2.1 会員・足の情報 | A-01〜A-07 | users, foot_profiles, reference_shoes |
 | back 2.2 マスタ | A-11〜A-14 | brands, shoe_models, purposes, condition_ranks |
 | back 2.3 検索・閲覧 | A-21〜A-23 | shoe_models, size_charts, listings, listing_images, fit_reports, price_evaluations |
-| back 2.4 出品 | A-31〜A-36（＋`05` 1.2 Gemini） | listings, listing_images, price_evaluations |
+| back 2.4 出品 | A-31〜A-36（＋`05` 1.2 Gemini、`02b`） | listings, listing_images, price_evaluations |
 | back 2.5 購入・取引 | A-41〜A-45 | orders, listings, fit_reports |
 | back 2.6 マイページ | A-51, A-52 | listings, orders |
 | back 2.7 機械学習 | A-61（テーマが決まってから） | ― |
 
-- 共通ファイル（`main.py`, `database.py`, `models.py`, `schemas.py`, `Dockerfile`, `requirements.txt`）は **back 共通** の担当。API ごとのチャットが変えたいときは、変える前に Keigo に確認する
+#### 共通ファイルと担当の分け方
+
+フロントの「共通ファイルと担当の分け方」と同じ考え方。下の表で「足してよい」となっているところ以外は、API ごとのチャットは変えない。変えてほしいときは Keigo を通して back 共通に頼む（6章「担当外のことが出てきたとき」の形）。
+
+| ファイル | 担当 | API ごとのチャットができること |
+|---|---|---|
+| `api/routers/〇〇.py`（`05` 1.8 の表で決まった自分のファイル） | 担当の API のチャット | 自由に書いてよい |
+| `api/services/〇〇.py`, `api/repositories/〇〇.py`（routers と同じ名前。例: 2.2 マスタなら `masters.py`） | 担当の API のチャット | 自由に書いてよい。**ほかのチャットのファイルは、関数を使う（`import`）だけ**。足してほしい関数があれば Keigo を通してそのチャットに頼む |
+| `api/schemas.py`（各 API の型：`〇〇Request`・`〇〇Response`・`〇〇Item`） | 担当の API のチャット | **自分の担当 API の型だけ足してよい**。名前は `05` 2章の表どおりにし、`05` 2章の見出しごとにまとめて書く |
+| `api/schemas.py`（全体で使う型） | back 共通 | 使うだけ |
+| `api/main.py` の `V1_ROUTERS` | back 共通 | **自分の router を足すことだけしてよい**（`import` の1行と、`V1_ROUTERS` への1件） |
+| `api/main.py`（それ以外）, `database.py`, `errors.py`, `auth.py` | back 共通 | 使うだけ |
+| `api/models.py`, `alembic.ini`, `migrations/` | back 共通 | 変えない（↓） |
+| `Dockerfile`, `requirements.txt`, `compose.yaml` | back 共通 | 変えない |
+
+- **テーブルを足す・変えるのは必ず back 共通**（`models.py` と `migrations/` の手順ファイルをセットで作る）
+  - 理由: 手順ファイルは「1つ前の手順ファイルの続き」として作られる。複数のチャットが別々に作ると順番が枝分かれして、起動時の DB の更新が止まってしまう。作るチャットを1つにすれば、順番は1本のまま
 
 ---
 
@@ -286,7 +306,7 @@ source .venv/bin/activate                               # ② Python の仮想�
 uvicorn api.main:app --reload --port 8000 --env-file .env  # ③ API を起動（http://localhost:8000）
 ```
 
-- **① を先に**: API は起動するときに MySQL につないでテーブルを作るので、MySQL が動いていないと③が失敗する
+- **① を先に**: API は起動するときに MySQL につないで、テーブルを最新の形にする（`docs/06` 5章）。MySQL が動いていないと③が失敗する
 - `--reload` … ファイルを保存すると API が自動で再起動する（手元の開発用）
 - 止めるとき: ③ は `Ctrl + C`、MySQL は `docker compose down`（データは残る）
 - 初めてのときだけ: `cp .env.example .env` で `.env` を作る（① と ③ の両方がこれを読む）

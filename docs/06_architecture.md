@@ -1,7 +1,7 @@
 # 06. システム構成
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-05 19:07
+> 最終更新: 2026-12-06 21:45
 > 関連: [04_database.md](04_database.md), [05_api.md](05_api.md)
 
 ## 0. 決まっていること（課題の指定）
@@ -135,10 +135,18 @@ hackathon/
 | 対象 | 方法 |
 |---|---|
 | React | GitHub に push すると Vercel が自動でデプロイする |
-| API | まずは手動（`gcloud run deploy`）。余裕があれば GitHub Actions で自動化する |
-| DB の変更 | テーブルの作成・変更を記録するマイグレーションの仕組みを使う（ツールは実装時に決める） |
+| API | **`hackathon-backend` ブランチに push すると、Cloud Build が自動で Cloud Run にデプロイする**（main への push では更新されない。08 の P-7） |
+| DB の変更 | **Alembic** を使う（下の「DB の変更の流れ」） |
 
-**最初の作業**: 「Hello」を返すだけの API を Cloud Run にデプロイし、Vercel の React から呼べることを確認する。ここで CORS や接続の問題を早めに片付ける。
+### DB の変更の流れ（Alembic）
+- `models.py` を変えたら、Alembic で変更の手順ファイル（`hackathon-backend/migrations/`）を作り、git に入れる
+- **API の起動時に、自動で DB を最新にする**。手元も本番も同じ。新しい手順がなければ何もしない
+- 本番は push → Cloud Run の新しい版の起動時に実行される。失敗したら新しい版は起動せず、古い版が動き続ける
+- 起動が重なっても、MySQL のロックで1つずつ実行される（back 共通が確認）
+- 起動時の `create_all` はやめる
+- **注意**: 列やテーブルを消す手順は、push しただけで本番のデータが消える。そういう手順ファイルは、push の前に Keigo が中身を確かめる
+
+**最初の作業**（完了）: 「Hello」を返すだけの API を Cloud Run にデプロイし、Vercel の React から呼べることを確認する。ここで CORS や接続の問題を早めに片付ける。
 
 ## 6. 未決事項
 
@@ -161,3 +169,5 @@ hackathon/
 | 2026-11-29 | Google Cloud と Firebase は同じプロジェクトにまとめる（OPEN-R4） | Cloud Run から Firebase のトークン確認を少ない設定で行えるため |
 | 2026-12-02 | バックエンドのフォルダ構成を実物（`hackathon-backend/api/`）に合わせる | すでに動いている形を活かすため。まだないフォルダは「これから作る」と書いた |
 | 2026-12-05 | DB の環境変数の名前を書いた。本番はソケット（`MYSQL_SOCKET`）、手元はホストとポートでつなぐ | 手元の Docker の MySQL と本番の Cloud SQL を、同じコードで切り替えるため（back 共通が実装） |
+| 2026-12-06 | API のデプロイは `hackathon-backend` ブランチへの push で自動（手動の記述を直した） | 実際の仕組みに合わせるため（P-7、back 共通の報告） |
+| 2026-12-06 | DB の変更は Alembic で行い、API の起動時に自動で最新にする。`create_all` はやめる | 手元と本番で同じ手順でテーブルを作れ、変更の記録が git に残るため（back 共通の提案） |

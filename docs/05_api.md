@@ -1,7 +1,7 @@
 # 05. API 設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-05 15:13
+> 最終更新: 2026-12-06 22:33
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md), [04_database.md](04_database.md)
 
 ## 0. 前提
@@ -100,12 +100,13 @@
 ### 1.7 エラーコード
 | ステータス | code | 場合 |
 |---|---|---|
-| 400 | `VALIDATION_ERROR` | 入力が正しくない |
+| 400 | `VALIDATION_ERROR` | 入力が正しくない。message に間違った項目の名前を入れる（例: 「入力が正しくありません（body.price）」） |
 | 400 | `CANNOT_BUY_OWN_LISTING` | 自分の出品を買おうとした |
 | 401 | `UNAUTHORIZED` | トークンがない・期限切れ |
 | 403 | `FORBIDDEN` | 権限がない |
 | 403 | `USER_NOT_REGISTERED` | Firebase には登録済みだが、A-01 がまだ |
-| 404 | `NOT_FOUND` | 見つからない |
+| 404 | `NOT_FOUND` | 見つからない（存在しない URL も含む） |
+| 405 | `METHOD_NOT_ALLOWED` | URL は合っているが、メソッドが違う（例: `POST /hello`） |
 | 409 | `USER_ALREADY_EXISTS` | A-01 を2回呼んだ |
 | 409 | `LISTING_SOLD_OUT` | すでに売り切れ |
 | 409 | `INVALID_ORDER_STATUS` | 順番が違う操作（発送前の受け取り、到着前のフィット報告など） |
@@ -132,11 +133,22 @@
 | 場所 | 名前 | 役割 |
 |---|---|---|
 | フロント `src/api/client.ts` | `apiFetch<T>(path, options)` | URL の先頭とトークンを付けて送り、JSON を `T` 型で返す。失敗したら `ApiError` を投げる |
+| フロント `src/api/client.ts` | `apiFetch<T>(path, options)` の URL | `REACT_APP_API_URL` ＋ `/api/v1` ＋ `path`。疎通確認用の `/hello` は `/api/v1` を付けずに呼ぶ（`HelloCheck`） |
 | フロント `src/api/client.ts` | `ApiError` | `status`・`code`・`message` を持つエラー |
 | バック `api/auth.py` | `get_current_user` | トークンを確認し、会員（`User`）を返す。「必要」の API で使う |
 | バック `api/auth.py` | `get_optional_user` | 未ログインなら `None` を返す。「任意」の API で使う |
 | バック `api/auth.py` | `get_firebase_claims` | トークンの確認だけを行う。会員登録前の A-01 で使う |
 | バック `api/errors.py` | `AppError(status, code, message)` | 1.3 の形のエラーを返すために投げる |
+
+- バックの URL の先頭の `/api/v1` は、**`main.py` でまとめて付ける**（`app.include_router(router, prefix="/api/v1")`）。各 router には書かない。`/hello` だけは付けない
+
+#### フロントの中だけで使う code
+1.3 の形の返事が来なかったとき、`ApiError` には次の値を入れる。**バックはこの code を返さない。**
+
+| code | status | 場合 |
+|---|---|---|
+| `NETWORK_ERROR` | `0` | 通信そのものが失敗した（CORS で止められた、オフライン、API が止まっている） |
+| `UNKNOWN_ERROR` | 返ってきた値のまま | 返事が 1.3 の形でない（Cloud Run の手前で返る HTML のエラー画面など） |
 
 ## 2. API の一覧
 
@@ -157,7 +169,7 @@
 | ID | メソッド | URL | 内容 | ログイン | 画面 |
 |---|---|---|---|---|---|
 | A-11 | GET | /brands | ブランドの一覧 | 不要 | S-09, S-12 |
-| A-12 | GET | /brands/{id}/models | ブランドのモデルの一覧 | 不要 | S-12 |
+| A-12 | GET | /brands/{id}/models | ブランドのモデルの一覧。**ないブランドの ID なら 404 `NOT_FOUND`**（モデルが0件のブランドは空の配列 `[]`） | 不要 | S-12 |
 | A-13 | GET | /purposes | 用途の一覧 | 不要 | S-01, S-13 |
 | A-14 | GET | /condition-ranks | 状態ランクの一覧 | 不要 | S-01, S-13 |
 
@@ -516,3 +528,7 @@ async def purchase_listing(
 | 2026-12-02 | JSON の項目名は、フロントでも snake_case のまま使う | 変換する処理が要らず、バックと見比べやすいため |
 | 2026-12-02 | 足の情報が未登録のとき、A-03 は 200 で値を `null` にして返す（OPEN-API1） | 未登録は異常ではなく、フロントの処理が簡単になるため |
 | 2026-12-05 | 出品の一覧と出品詳細に `size_cm` を足した。`size_cm` はバックが計算するので、A-34 では送らない | 04 の OPEN-D7 の決定に合わせるため |
+| 2026-12-06 | エラーコードに 405 `METHOD_NOT_ALLOWED` を足した。`VALIDATION_ERROR` の message に項目名を入れる | どのエラーも 1.3 の形にそろえるため。項目名があるとフロントの作業で原因が分かりやすいため（back 共通の提案） |
+| 2026-12-06 | フロントの中だけで使う code（`NETWORK_ERROR`・`UNKNOWN_ERROR`）と、`apiFetch` の URL の作り方（`/api/v1` を付ける）を 1.8 に書いた | 1.3 の形でない返事も、フロントで同じように扱えるようにするため（front 共通の提案） |
+| 2026-12-06 | バックの `/api/v1` は main.py でまとめて付ける | 各チャットの router での書き忘れや二重付けを防ぐため（back 共通の提案） |
+| 2026-12-06 | A-12 は、ないブランドの ID なら 404 `NOT_FOUND`。モデルが0件なら空の配列 | 「ブランドがない」と「モデルがない」をフロントで見分けられるようにするため（back 2.2 の提案） |
