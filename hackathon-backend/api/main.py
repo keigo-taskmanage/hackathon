@@ -11,6 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.database import engine
 from api.errors import register_error_handlers
 from api.routers import hello
+from api.routers import masters
 
 ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 
@@ -67,8 +68,11 @@ app.add_middleware(
 
 # URL の先頭に /api/v1 を付けて公開する router（docs/05 1.8）
 # - 各 router のファイル（api/routers/〇〇.py）には prefix を書かない。ここでまとめて付ける
-# - 新しい router ができたら、back 共通がこの一覧に足す（例: masters.router）
-V1_ROUTERS: list[APIRouter] = []
+# - 新しい router ができたら、担当の API のチャットが、上の import の1行と、この一覧への1件を足す
+#   （CLAUDE.md 3.6「共通ファイルと担当の分け方」。ここ以外の main.py は back 共通の担当）
+V1_ROUTERS: list[APIRouter] = [
+    masters.router,  # 2.2 マスタ（A-11〜A-14）
+]
 
 for router in V1_ROUTERS:
     app.include_router(router, prefix="/api/v1")
