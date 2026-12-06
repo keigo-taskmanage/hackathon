@@ -1,17 +1,43 @@
+import asyncio
+import logging
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI
+from alembic import command
+from alembic.config import Config
+from fastapi import APIRouter, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from api.database import Base, engine
+from api.database import engine
 from api.errors import register_error_handlers
 from api.routers import hello
+
+ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
+
+
+def upgrade_database() -> None:
+    """DB を最新にする（docs/06 5章「DB の変更の流れ」）。新しい手順ファイルがなければ何もしない"""
+    # Alembic が何を実行したか（Running upgrade ...）をログに出す
+    # Alembic は最初から「何もしない出口（NullHandler）」を持っているので、
+    # 「画面に出す出口（StreamHandler）」があるかで判定する
+    alembic_logger = logging.getLogger("alembic")
+    if not any(isinstance(h, logging.StreamHandler) for h in alembic_logger.handlers):
+        handler = logging.StreamHandler()
+        handler.setFormatter(logging.Formatter("%(levelname)s:     [alembic] %(message)s"))
+        alembic_logger.addHandler(handler)
+        alembic_logger.setLevel(logging.INFO)
+
+    config = Config(str(ALEMBIC_INI))
+    config.attributes["skip_logging_config"] = True  # uvicorn のログの設定を上書きしない
+    command.upgrade(config, "head")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+    # 起動時: DB を最新にする。失敗したら API は起動しない
+    # （本番では新しい版が起動せず、古い版が動き続ける）
+    # Alembic は中で自分の処理を待つ作りなので、別のスレッドで動かす
+    await asyncio.to_thread(upgrade_database)
 
     yield
 
@@ -39,4 +65,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# URL の先頭に /api/v1 を付けて公開する router（docs/05 1.8）
+# - 各 router のファイル（api/routers/〇〇.py）には prefix を書かない。ここでまとめて付ける
+# - 新しい router ができたら、back 共通がこの一覧に足す（例: masters.router）
+V1_ROUTERS: list[APIRouter] = []
+
+for router in V1_ROUTERS:
+    app.include_router(router, prefix="/api/v1")
+
+# 疎通確認用の /hello だけは /api/v1 を付けない（docs/05 1.8）
 app.include_router(hello.router)
