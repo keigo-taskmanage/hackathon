@@ -4,3 +4,4 @@ asyncmy
 cryptography
 alembic
 python-dotenv
+firebase-admin
