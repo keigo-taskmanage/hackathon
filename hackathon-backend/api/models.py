@@ -5,10 +5,26 @@
 # テーブルを足す・変えるのは back 共通だけ。変えたら、Alembic の手順ファイルもセットで作る
 # （CLAUDE.md 3.6、手順は alembic.ini の先頭のコメント）
 
-from sqlalchemy import Boolean, ForeignKey, Integer, String, false
+from datetime import datetime
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, false, func
 from sqlalchemy.orm import Mapped, mapped_column
 
 from api.database import Base
+
+
+class User(Base):
+    """会員（docs/04 users）。ログイン中の人は firebase_uid で特定する（api/auth.py）"""
+
+    __tablename__ = "users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    # Firebase の会員 ID。Firebase の決まりで最大 128 文字
+    firebase_uid: Mapped[str] = mapped_column(String(128), unique=True)
+    email: Mapped[str] = mapped_column(String(255))  # 表示用の写し（本物は Firebase 側）
+    nickname: Mapped[str] = mapped_column(String(50))
+    # 書かなければ、行を足した時刻を DB が入れる
+    created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
 
 class Purpose(Base):
