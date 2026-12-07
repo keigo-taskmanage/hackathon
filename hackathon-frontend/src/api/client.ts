@@ -16,7 +16,7 @@
 // 手元では .env.development.local、Vercel では管理画面の設定から読み込まれる
 const API_URL = process.env.REACT_APP_API_URL;
 
-// docs/05 0章: URL の先頭に付ける。/hello（HelloCheck）だけは付けないので apiFetch を使わない
+// docs/05 0章: URL の先頭に付ける（バックの /hello だけは付いていないので、apiFetch では呼べない）
 const API_PREFIX = "/api/v1";
 
 // 失敗したときに投げるエラー。status・code・message は docs/05 1.3 の形に合わせている
