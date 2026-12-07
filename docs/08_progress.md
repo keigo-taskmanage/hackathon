@@ -1,7 +1,7 @@
 # 08. 進捗
 
 > ステータス: 運用中
-> 最終更新: 2026-12-06 22:33
+> 最終更新: 2026-12-06 22:42
 > 関連: [05_api.md](05_api.md), [06_architecture.md](06_architecture.md)
 
 ## 0. 使い方
@@ -63,12 +63,12 @@
 
 | # | 作業 | 担当 | 状態 | メモ |
 |---|---|---|---|---|
-| 3-1 | Alembic を入れ、起動時に DB を最新にする。`create_all` をやめる | back 共通 | **手元で完了**（未 push） | f04f82f（`hackathon-backend` ブランチ、手元のコミットだけ）。06 の5章 |
-| 3-2 | purposes・condition_ranks のテーブルと初期データの手順ファイル。`chats` テーブルを消す手順も入れる | back 共通 | **手元で完了**（未 push） | f04f82f。手順ファイルは `migrations/versions/20261206_2149_230940f231ca.py`。`chats` を消す手順は最後にあり、元に戻さない |
-| 3-3 | `main.py` で `/api/v1` をまとめて付ける | back 共通 | **手元で完了**（未 push） | f04f82f。`V1_ROUTERS` の一覧に router を足す形 |
-| 3-4 | A-13 `GET /api/v1/purposes`（`get_purposes`）。あわせて A-14 `GET /api/v1/condition-ranks` | back 2.2 マスタ | **手元で完了**（未コミット） | routers → services → repositories の3層。A-11・A-12 は brands・shoe_models のテーブルができてから（OPEN-D11）。A-12 のないブランドは 404（05 に追加） |
-| 3-5 | 本番に push し、`/api/v1/purposes` が6つ返ることを確認 | Keigo ＋ back | 未着手 | 手順ファイルが本番の DB を変えるので、push の前に中身を確認 |
-| 3-6 | ホームに用途の一覧を表示する（`getPurposes`） | front S-01 ホーム | 未着手 | 2-2 `client.ts` を使う |
+| 3-1 | Alembic を入れ、起動時に DB を最新にする。`create_all` をやめる | back 共通 | **完了**（2026-12-06） | f04f82f（`hackathon-backend` ブランチ、手元のコミットだけ）。06 の5章 |
+| 3-2 | purposes・condition_ranks のテーブルと初期データの手順ファイル。`chats` テーブルを消す手順も入れる | back 共通 | **完了**（2026-12-06） | f04f82f。手順ファイルは `migrations/versions/20261206_2149_230940f231ca.py`。`chats` を消す手順は最後にあり、元に戻さない |
+| 3-3 | `main.py` で `/api/v1` をまとめて付ける | back 共通 | **完了**（2026-12-06） | f04f82f。`V1_ROUTERS` の一覧に router を足す形 |
+| 3-4 | A-13 `GET /api/v1/purposes`（`get_purposes`）。あわせて A-14 `GET /api/v1/condition-ranks` | back 2.2 マスタ | **完了**（2026-12-06） | routers → services → repositories の3層。A-11・A-12 は brands・shoe_models のテーブルができてから（OPEN-D11）。A-12 のないブランドは 404（05 に追加） |
+| 3-5 | 本番に push し、`/api/v1/purposes` が6つ返ることを確認 | Keigo ＋ back | **完了**（2026-12-06） | 11a2ebd を `hackathon-backend` に push。本番で `/api/v1/purposes`（6つ）、`/api/v1/condition-ranks`（A〜D）、`/hello` が 200。手順ファイル2つ（230940f231ca・8a59e463c762）が本番で実行され、`chats` テーブルは消えた（P-12）。**main への PR はまだ** |
+| 3-6 | ホームに用途の一覧を表示する（`getPurposes`） | front S-01 ホーム | 未着手（**次の作業**） | 2-2 `client.ts` を使う。本番の API はもう返る |
 | 3-7 | `HelloCheck` を消す | front 共通 | 未着手 | 3-6 が本番で動いたら |
 
 ## 3. 見つかった問題
@@ -86,7 +86,7 @@
 | P-9 | `chats.py`・`Chat` の定義・`openai` が残っていた | 消した（5fb1558）。DB の `chats` テーブルは本番の Cloud SQL に残っている（使っていない） | **解決** |
 | P-10 | Phase 2.5 の変更が未コミットだった | バックの変更（5fb1558）と docs の変更（a2ee521）を別のコミットにし、PR #12 で main に入った。その後も Cloud Run の `/hello` が 200 を返すことを設計相談で確認 | **解決** |
 | P-11 | 手元の MySQL は仮に 8.0。Cloud SQL のバージョンと違うと、手元では動くのに本番で動かないことがある | Keigo が Cloud SQL のバージョンを確認し、`compose.yaml` を合わせる | 要確認（Keigo） |
-| P-12 | 本番の Cloud SQL に、使っていない `chats` テーブル（練習のときの質問と回答）が残っている | **消す**（Keigo の決定、2026-12-06）。最初の手順ファイル（3-2）に入れる。元に戻せないので、push の前に手順ファイルの中身を Keigo が確認する（3-5） | 決定・未対応 |
+| P-12 | 本番の Cloud SQL に、使っていない `chats` テーブルが残っていた | 最初の手順ファイル（230940f231ca）で消した（3-5） | **解決** |
 
 ## 4. 進捗の記録
 
@@ -111,6 +111,7 @@
 | 2026-12-06 | back 共通が Phase 3 の準備（Alembic・初期データ）を手元で確認した。06・04・05 に反映 |
 | 2026-12-06 | front 共通: `client.ts` ができた（2-2 完了、PR #14）。本番の Cloud Run で 404 が `ApiError` になることを確認 |
 | 2026-12-06 | Phase 3: back 共通の 3-1〜3-3 と back 2.2 の 3-4（A-13・A-14）が手元で完了。まだ push していない |
+| 2026-12-06 | 3-5 完了: 本番で A-13・A-14 が動いた。Alembic の手順ファイル2つが本番で実行され、`brands`・`shoe_models` のテーブル（中身は空）もできた。push は、GitHub 側の PR #15 を `git pull --no-rebase` で取り込んでから通った |
 
 ## 5. 決定ログ
 
