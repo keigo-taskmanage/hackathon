@@ -109,9 +109,9 @@ async def get_current_user(
     """
     user = await _find_user(db, claims["uid"])
     if user is None:
-        # Firebase には登録したが、A-01（ニックネームの登録）がまだの人
-        # ⚠ 仮に 403 FORBIDDEN にしている。専用の code にするかは設計相談に相談中
-        raise AppError(403, "FORBIDDEN", "会員登録が終わっていません")
+        # Firebase には登録したが、A-01（ニックネームの登録）がまだの人（docs/05 1.1 の表）
+        # フロントはこの code を見て、S-07 のニックネーム入力へ戻す
+        raise AppError(403, "USER_NOT_REGISTERED", "会員登録が終わっていません")
     return user
 
 
@@ -119,7 +119,7 @@ async def get_optional_user(
     bearer: HTTPAuthorizationCredentials | None = Depends(_bearer),
     db: AsyncSession = Depends(get_db),
 ) -> User | None:
-    """ログインが「任意」の API で使う。ログインしていなければ None
+    """ログインが「任意」の API で使う。ログインしていなければ None（docs/05 1.1 の表）
 
     - トークンが付いていない → None（ゲスト）
     - トークンが付いているのに、正しくない・期限切れ → 401
