@@ -2,10 +2,10 @@
 
 | docs | 読んだ場所 | 読んだときの最終更新 |
 |---|---|---|
-| 04_database.md | 1〜2章（テーブルの一覧・ER 図）、3章の purposes・condition_ranks と初期データ、決定ログ | 2026-12-06 21:47 |
-| 05_api.md | 0〜1章（前提・共通のルール）、決定ログ | 2026-12-06 21:45 |
-| 06_architecture.md | 3〜5章（リポジトリの構成・開発環境と本番環境・デプロイと DB の変更の流れ）、決定ログ | 2026-12-06 21:45 |
-| 08_progress.md | 1〜3章（今の段階・Phase 1〜3 の作業・見つかった問題）、決定ログ | 2026-12-06 21:47 |
+| 04_database.md | 1〜2章（テーブルの一覧・ER 図）、3章の users・マスタのテーブルと初期データ（集めるデータの形も）、決定ログ | 2026-12-07 18:53 |
+| 05_api.md | 0〜1章（前提・共通のルール）、3章の A-01・A-11〜A-14、決定ログ | 2026-12-07 18:18 |
+| 06_architecture.md | 3〜5章（リポジトリの構成・開発環境と本番環境・デプロイと DB の変更の流れ）、決定ログ | 2026-12-07 15:47 |
+| 08_progress.md | 1〜3b章（今の段階・Phase 1〜4 の準備の作業・見つかった問題・運用メモ）、決定ログ | 2026-12-07 19:09 |
 
 - 読んだ日時: 2026-12-04（`front-common` ブランチの作業ツリー。08 は未コミットの変更を含む）
 - 06 は 4章も読んだ（CORS を「環境ごとに変える設定」に挙げているため）
@@ -16,3 +16,4 @@
 - 2026-12-06 に読み直した（20:56 の更新）。05 1.7: 405 METHOD_NOT_ALLOWED を追加、VALIDATION_ERROR の message に項目名を入れることを明記（back 共通の提案）。08 2-1 の確認の目安に POST /hello → 405 METHOD_NOT_ALLOWED を追加。errors.py に反映する
 - 2026-12-06 に読み直した（05 21:20・08 21:22 の更新）。05 1.8: バックの routers は URL の先頭に /api/v1 を付ける（/hello は付けない）、フロントだけの code（NETWORK_ERROR・UNKNOWN_ERROR）。08: 2-1 完了、2-2 作業中。Phase 3 の準備（/api/v1 の付け方）に影響あり＝ 05 1.8 に従う
 - 2026-12-06 に読み直した（04 21:47・05 21:45・06 21:45・08 21:47 の更新、CLAUDE.md も）。back 共通の提案が反映された: Alembic で起動時に DB を最新にし create_all をやめる（06 5章）、purposes（id 1〜6 固定）・condition_ranks（A〜D、description は仮に「未決」）の初期データを手順ファイルで入れる、chats テーブルを最初の手順ファイルで消す（04、P-12）、/api/v1 は main.py でまとめて付ける（05 1.8）。08 2c章 3-1〜3-3 が back 共通の作業。消す手順を含むので push の前に Keigo に中身を見せる（3-5）。CLAUDE.md: alembic.ini・migrations/・errors.py・compose.yaml が back 共通の担当、テーブルを足すのは必ず back 共通
+- 2026-12-07 に読み直した（04 18:53・05 18:18・06 15:47・08 19:09 の更新）。04: shoe_models の purpose_id をやめて model_purposes で結ぶ（D10）、size_charts に size_cm、listings に purchase_year、foot_width は normal/wide、初期データは models.csv・size_charts.csv（`migrations/data/`）から作る。→ back 共通の次の作業は 4-0b（列を消すので push 前に Keigo が確認）と 4-0d。05: A-12 の purpose_ids が配列など（back 共通の作業への直接の影響なし）。06: 本番の MySQL は 8.0.46（P-11 解決、compose.yaml は変更なし）。08: Phase 3 完了、Firebase を追加済み（2-2b）、2d章（4-0a〜4-0d）、3b章の運用メモ（`git add` はフォルダを指定する）。2-3 のメモに「Cloud Run の権限の設定が要る」とあるが、確かめたところトークンの確認だけなら要らなかった（設計相談へ報告する）
