@@ -6,6 +6,28 @@ from pydantic import BaseModel, ConfigDict, Field
 
 
 # =====================================================================
+# 2.1 会員・足の情報（A-01〜A-07）… back 2.1 会員・足の情報 が担当
+# =====================================================================
+
+
+class UserCreateRequest(BaseModel):
+    """A-01 会員登録で送る値。メールアドレスはトークンから取るので送らない"""
+
+    # 1〜50 文字（docs/05 3章、docs/04 users.nickname）。外れたら 400 VALIDATION_ERROR
+    nickname: str = Field(min_length=1, max_length=50)
+
+
+class UserResponse(BaseModel):
+    """A-01, A-02 で返す値（会員情報）"""
+
+    model_config = ConfigDict(from_attributes=True, validate_by_name=True)
+
+    user_id: int = Field(validation_alias="id")  # DB の列名は id
+    email: str
+    nickname: str
+
+
+# =====================================================================
 # 2.2 マスタ（A-11〜A-14）… back 2.2 マスタ が担当
 # =====================================================================
 # どの型も DB の行（models.py のクラス）から作る。
