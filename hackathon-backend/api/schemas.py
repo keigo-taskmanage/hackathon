@@ -263,3 +263,66 @@ class ListingDetailResponse(BaseModel):
     seller_nickname: str
     is_mine: bool  # ゲストなら false
     images: list[ListingImageItem]
+
+
+# =====================================================================
+# 2.4 出品（A-31・A-33〜A-36）… back 2.4 出品 が担当
+# =====================================================================
+# 長さの上限は DB の列に合わせる（docs/05 3章 A-34 の表）。超えたら 400 VALIDATION_ERROR
+# 「その他」の出品の必須項目（other_* の3つ）や、モデル・サイズがあるかは
+# DB を見ないと分からないので services で確かめる
+
+from typing import Annotated  # noqa: E402（ファイルの先頭は共通の場所なので、2.4 で使う分はここで読み込む）
+
+# 写真の URL（A-31 が返した URL をそのまま送る）。listing_images.url の長さ
+ImageUrl = Annotated[str, Field(min_length=1, max_length=1000)]
+
+
+class PricePredictionRequest(BaseModel):
+    """A-33 予測価格で送る値。「その他」の出品は model_id が null"""
+
+    model_id: int | None = None
+    size_label: str = Field(min_length=1, max_length=20)
+    condition_rank: ConditionRankValue
+
+
+class PricePredictionResponse(BaseModel):
+    """A-33 予測価格で返す値"""
+
+    predicted_price: int
+
+
+class _ListingFields(BaseModel):
+    """A-34・A-35 で共通の項目（docs/05 3章 A-34）
+
+    - モデルがあるとき: model_id を送る（other_* は使わない）
+    - 「その他」のとき: model_id を null にして、other_brand_name・other_model_name・other_purpose_id を送る
+    """
+
+    model_id: int | None = None
+    other_brand_name: str | None = Field(default=None, min_length=1, max_length=100)
+    other_model_name: str | None = Field(default=None, min_length=1, max_length=200)
+    other_purpose_id: int | None = None
+    size_label: str = Field(min_length=1, max_length=20)
+    condition_rank: ConditionRankValue
+    price: int = Field(ge=1)  # 円
+    purchase_year: int = Field(ge=1900, le=2100)  # 西暦。今年より先かは services で確かめる
+    description: str | None = None
+    image_urls: list[ImageUrl] = Field(min_length=3, max_length=9)  # サイズタグ以外の写真
+    size_tag_image_url: ImageUrl
+
+
+class ListingCreateRequest(_ListingFields):
+    """A-34 出品するで送る値"""
+
+    predicted_price: int | None = Field(default=None, ge=0)  # 出品時に表示した予測価格
+
+
+class ListingCreateResponse(BaseModel):
+    """A-34 出品するで返す値"""
+
+    listing_id: int
+
+
+class ListingUpdateRequest(_ListingFields):
+    """A-35 出品を編集するで送る値。A-34 から predicted_price を除いたもの。全項目を送る"""
