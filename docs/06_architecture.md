@@ -1,7 +1,7 @@
 # 06. システム構成
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-06 21:45
+> 最終更新: 2026-12-08 22:52
 > 関連: [04_database.md](04_database.md), [05_api.md](05_api.md)
 
 ## 0. 決まっていること（課題の指定）
@@ -112,8 +112,8 @@ hackathon/
 |---|---|---|
 | React | `npm start`（localhost:3000） | Vercel |
 | API | `uvicorn --env-file .env` で起動（localhost:8000）。Python 3.13 | Cloud Run |
-| DB | Docker で立ち上げた MySQL（`hackathon-backend/compose.yaml`） | Cloud SQL |
-| 画像 | Cloud Storage（開発用のバケット）または手元のフォルダ | Cloud Storage |
+| DB | Docker で立ち上げた MySQL 8.0（`hackathon-backend/compose.yaml`） | Cloud SQL（MySQL 8.0.46） |
+| 画像 | 本番と同じ Cloud Storage のバケット（手元からは `gcloud auth application-default login` でつなぐ） | Cloud Storage |
 | 認証 | Firebase（同じプロジェクト） | Firebase |
 
 ### 環境ごとに変える設定（環境変数）
@@ -123,11 +123,13 @@ hackathon/
 | DB のユーザー名・DB 名 | `MYSQL_USER`・`MYSQL_DATABASE` | |
 | DB のパスワード | `MYSQL_PWD` | 秘密 |
 | Gemini の API キー | | 秘密 |
-| 画像を保存するバケット名 | | |
+| 画像を保存するバケット名 | `GCS_BUCKET_NAME`。バケットは Keigo が作る（us-central1、誰でも読める・書けるのは Cloud Run だけ） | |
 | 許可するフロントの URL（CORS） | localhost:3000 / Vercel の URL | |
-| API の URL（React 側） | localhost:8000 / Cloud Run の URL | |
+| API の URL（React 側） | `REACT_APP_API_URL`。localhost:8000 / Cloud Run の URL | |
+| Firebase の画面用の設定（React 側） | `REACT_APP_FIREBASE_API_KEY`・`REACT_APP_FIREBASE_AUTH_DOMAIN`・`REACT_APP_FIREBASE_PROJECT_ID`・`REACT_APP_FIREBASE_APP_ID`。手元は `.env.development.local`、本番は Vercel に設定する。値は Firebase の画面の `firebaseConfig` | 秘密ではない（ブラウザに配られる値） |
 
 - **秘密の情報は Git に入れない**。開発では `.env` ファイル（`.gitignore` に入れる）、本番では Secret Manager を使う
+- React 側の `REACT_APP_〇〇` は、ビルドしたときに画面の JS に埋め込まれる。**秘密の値を入れてはいけない**（Firebase の4つは公開してよい値）
 - **CORS**: ブラウザは、別のドメインの API を勝手に呼べない仕組みになっている。API 側で「Vercel の URL からの呼び出しは許可する」と設定する必要がある
 
 ## 5. デプロイの流れ
@@ -171,3 +173,6 @@ hackathon/
 | 2026-12-05 | DB の環境変数の名前を書いた。本番はソケット（`MYSQL_SOCKET`）、手元はホストとポートでつなぐ | 手元の Docker の MySQL と本番の Cloud SQL を、同じコードで切り替えるため（back 共通が実装） |
 | 2026-12-06 | API のデプロイは `hackathon-backend` ブランチへの push で自動（手動の記述を直した） | 実際の仕組みに合わせるため（P-7、back 共通の報告） |
 | 2026-12-06 | DB の変更は Alembic で行い、API の起動時に自動で最新にする。`create_all` はやめる | 手元と本番で同じ手順でテーブルを作れ、変更の記録が git に残るため（back 共通の提案） |
+| 2026-12-07 | DB のバージョンを書いた。本番は MySQL 8.0.46、手元は 8.0 | 手元と本番が同じ 8.0 系であることを確かめたため（08 の P-11） |
+| 2026-12-07 | Firebase の画面用の設定を、環境変数 `REACT_APP_FIREBASE_〇〇` の4つにした | front 共通の提案（2-4）。Vercel と手元で値を切り替えられるようにするため |
+| 2026-12-08 | 画像のバケットは手元と本番で1つにし、名前は環境変数 `GCS_BUCKET_NAME` にした | 手元用のバケットや保存の仕組みを別に作らずに済むため。写真は画面にそのまま出すので、読むのは誰でもできるようにする |

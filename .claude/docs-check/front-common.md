@@ -2,11 +2,11 @@
 
 | docs | 読んだ場所 | 読んだときの最終更新 |
 |---|---|---|
-| 03_screens.md | 1〜3章（2.1 画面の URL、2.2 検索結果の URL を含む）、決定ログ | 2026-12-07 15:39 |
-| 05_api.md | 0〜1章（1.7、1.8 のフロントだけの code・apiFetch の URL・バックの /api/v1）、決定ログ | 2026-12-06 22:33 |
-| 06_architecture.md | 全体（5章 デプロイと Alembic） | 2026-12-06 21:45 |
-| 08_progress.md | 1〜2c章（3-7 HelloCheck を消す、2-4 フロントの Firebase）、決定ログ | 2026-12-07 15:43 |
+| 03_screens.md | 1〜3章（2.1 画面の URL、2.2 検索結果の URL を含む）、決定ログ | 2026-12-07 18:18 |
+| 05_api.md | 0〜1章（1.1 認証の流れとトークン・会員の状態ごとの扱い、1.6 foot_width、1.8 から HelloCheck の行が消えた）、決定ログ | 2026-12-07 19:24 |
+| 06_architecture.md | 全体（4章 Firebase の環境変数4つ） | 2026-12-07 19:10 |
+| 08_progress.md | 1〜2c章（2-4 フロントの Firebase が作業中）、3章 P-13、決定ログ | 2026-12-07 19:51 |
 
-- 読んだ日時: 2026-12-07（Phase 3 の 3-7 を始める前）
-- 影響: 3-7 が front 共通の次の作業。2-4（フロントの Firebase）は front 共通が 2-3 と同じ時期に行う。03 の 2.1 は App.tsx の URL の一覧なので、URL を足すときは 03 とそろえる
+- 読んだ日時: 2026-12-07（2-4 を始める前）
+- 影響: 2-4 が front 共通の作業。Firebase の設定は REACT_APP_FIREBASE_API_KEY・_AUTH_DOMAIN・_PROJECT_ID・_APP_ID（06 4章）。ログイン画面は S-07/08 の担当で、front 共通は初期化とトークンの取り出しまで
 - docs の最新は、設計相談チャットが書いている `~/hackathon/docs/`（まだコミットされていないことがある）。front の作業フォルダ `~/hackathon-front/docs/` は git に入った分だけなので古いことがある。確認は `~/hackathon/docs/` で行う
