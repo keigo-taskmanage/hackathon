@@ -9,6 +9,7 @@ import PurchasePage from "./pages/PurchasePage";
 import SignupPage from "./pages/SignupPage";
 import LoginPage from "./pages/LoginPage";
 import MyPage from "./pages/MyPage";
+import FootProfilePage from "./pages/FootProfilePage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 // URL とページの対応表
@@ -25,6 +26,7 @@ function App() {
         <Route path="/signup" element={<SignupPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/mypage" element={<MyPage />} />
+        <Route path="/mypage/foot-profile" element={<FootProfilePage />} />
         <Route path="*" element={<NotFoundPage />} /> {/* どれにも当てはまらないとき */}
       </Routes>
     </>
