@@ -1,7 +1,7 @@
 # 05. API 設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-08 22:52
+> 最終更新: 2026-12-09 00:10
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md), [04_database.md](04_database.md)
 
 ## 0. 前提
@@ -108,7 +108,7 @@
 | 写真の `kind` | `normal` / `size_tag` |
 | `foot_width` | `normal`（普通）/ `wide`（幅広） |
 | `my_role` | `buyer` / `seller` |
-| `length_fit` / `width_fit` | 未決（02 の OPEN-09） |
+| `length_fit` / `width_fit` | `too_small`（小さい）/ `slightly_small`（やや小さい）/ `just`（ちょうど）/ `slightly_large`（やや大きい）/ `too_large`（大きい） |
 
 ### 1.7 エラーコード
 | ステータス | code | 場合 |
@@ -369,7 +369,7 @@
 - `my_fit_size` はログインして足の情報がある場合だけ値が入る（それ以外は null）
 - `listings` には、**全部のサイズの、出品中（on_sale）の出品だけ**を入れる（売れた・削除した出品は入れない）。安い順で返す
   - フロントは `size_label === my_fit_size` の出品を「合うサイズの出品」、それ以外を「他のサイズの出品」に分ける（03 の S-03）
-- フィット報告の集計（F-19、Could）は今は返さない。作るときに、A-22 に項目を足すか別の API にするかを決める（02 の OPEN-09 が決まってから）
+- フィット報告の集計（F-19、Could）は今は返さない。作るときに、A-22 に項目を足すか別の API にするかを決める（選択肢は 1.6 の5段階）
 - `size_cm` は「その他」の出品では `null`。値はメーカーのサイズ表の cm の数字（04 の size_charts）
 - `size_chart` の各行にも `size_cm` を入れる
 
@@ -524,9 +524,10 @@
 
 リクエスト:
 ```json
-{ "length_fit": "just", "width_fit": "tight" }
+{ "length_fit": "just", "width_fit": "slightly_small" }
 ```
-- 選択肢は未決（02 の OPEN-09）
+- 選択肢は5段階（1.6）。長さ・幅の両方が必須。違う値は 400 `VALIDATION_ERROR`
+- 報告は**スキップできる**（必須ではない）。取引は A-44「受け取った」で終わり、報告は到着済みの後ならいつでも1回だけ送れる（02 の OPEN-09）
 - 報告時の足の寸法は、バックエンドが foot_profiles から写して保存する（フロントから送らない）
 
 | エラー | 場合 |
@@ -536,7 +537,7 @@
 
 レスポンス（201）`FitReportResponse`:
 ```json
-{ "length_fit": "just", "width_fit": "tight" }
+{ "length_fit": "just", "width_fit": "slightly_small" }
 ```
 
 ### A-51 / A-52 マイページ
@@ -578,7 +579,7 @@ async def purchase_listing(
 
 このファイルだけの未決事項はなし。
 
-ほかの資料の未決事項で、ここの形が変わるもの: 02 の OPEN-09（フィット報告の選択肢）、02b（状態のスコア）
+ほかの資料の未決事項で、ここの形が変わるもの: 02b（状態のスコア）
 
 ## 5. 決定ログ
 
@@ -607,3 +608,4 @@ async def purchase_listing(
 | 2026-12-08 | A-22 の listings は全サイズの出品中（on_sale）だけ、安い順と書いた。フィット報告の集計（F-19）は今は返さない | front S-03 の提案。S-03 の「他のサイズも見る」のため。F-19 は Could で、フィット報告の選択肢（OPEN-09）も未決のため |
 | 2026-12-08 | A-23 は削除した出品も 404 にせず `status: "deleted"` で返す | Keigo の決定（back 2.3 の提案）。マイページや取引の履歴から開いたときにも、出品の中身を見られるようにするため |
 | 2026-12-08 | A-31 の写真の決まり（JPEG・PNG、10MB まで）を書いた。A-32 は最初の1周では作らない。A-33 の最初の1周の計算（中央値 × 状態の係数、仮）を書いた | Keigo の決定（設計相談のおすすめどおり）。出品の1周を先に通すため |
+| 2026-12-09 | フィット報告の `length_fit`・`width_fit` を5段階に決めた。報告はスキップできる（A-45） | Keigo の決定（02 の OPEN-09） |
