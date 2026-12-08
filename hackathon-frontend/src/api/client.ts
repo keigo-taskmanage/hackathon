@@ -11,6 +11,7 @@
 //   try { ... } catch (e) {
 //     if (e instanceof ApiError && e.code === "LISTING_SOLD_OUT") { ... }
 //   }
+import { getIdToken } from "./firebase";
 
 // API の送り先（例: https://〜.run.app）。最後に / は付けない
 // 手元では .env.development.local、Vercel では管理画面の設定から読み込まれる
@@ -48,8 +49,18 @@ export async function apiFetch<T>(path: string, options: RequestInit = {}): Prom
   if (typeof options.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json");
   }
-  // TODO（2-3 / Phase 4）: Firebase でログインできるようになったら、ここで
-  //   headers.set("Authorization", `Bearer ${ID トークン}`) を付ける（docs/05 1.1）
+  // ログインしていれば、ID トークンを付けて送る（docs/05 1.1）
+  // ログインが「必要」「任意」の API はバックがこれで会員を見分ける。「不要」の API は見ないだけ
+  let token: string | null;
+  try {
+    token = await getIdToken();
+  } catch {
+    // トークンの取り替えに失敗したとき（オフラインなど）
+    throw new ApiError(0, "NETWORK_ERROR", "ログインの情報を確かめられませんでした（通信を確認）");
+  }
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
 
   let res: Response;
   try {

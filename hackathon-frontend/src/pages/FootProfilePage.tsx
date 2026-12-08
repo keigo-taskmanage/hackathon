@@ -1,0 +1,281 @@
+// S-09 足の情報の登録・編集（docs/03 S-09・2.3、docs/05 A-03〜A-07・A-11）
+//
+// 入力は3つで、どれも必須:
+//   1. 足長（cm）               → A-04（saveFootProfile）
+//   2. 足幅（普通 / 幅広）       → A-04
+//   3. 普段の靴のブランドとサイズ → A-06（createReferenceShoe）。今は1人1足なので、古い靴は A-07 で消す
+//
+// ここへ来る道は2つあり、保存した後の進む先が違う（docs/03 2.3）:
+//   - 会員登録・ログインの流れ（state.from がある）→ from へ戻る
+//   - マイページから開いた（state.from がない）   → /mypage
+import React, { useEffect, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+import { auth } from "../api/firebase";
+import { ApiError } from "../api/client";
+import { BrandResponse, getBrands } from "../api/masters";
+import {
+  createReferenceShoe,
+  deleteReferenceShoe,
+  getFootProfile,
+  getReferenceShoes,
+  ReferenceShoeResponse,
+  saveFootProfile,
+} from "../api/users";
+
+const PAGE_PATH = "/mypage/foot-profile";
+
+// 普段の靴のブランドは adidas・NIKE だけ（docs/03 S-09）。A-11 は全部返すので、名前で絞る
+const REFERENCE_BRAND_NAMES = ["adidas", "nike"];
+
+// 足長として受け付ける範囲（cm）。mm で入れてしまった（例: 265）のに気づけるようにする
+const FOOT_LENGTH_MIN = 10;
+const FOOT_LENGTH_MAX = 40;
+
+// state.from があればそれを返す。なければ null（＝マイページから開いた）
+function getFrom(state: unknown): string | null {
+  if (state && typeof state === "object" && "from" in state && typeof state.from === "string") {
+    return state.from;
+  }
+  return null;
+}
+
+function FootProfilePage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = getFrom(location.state);
+
+  // 入力欄の中身（input の値は文字列で持ち、送るときに数値にする）
+  const [footLength, setFootLength] = useState("");
+  const [footWidth, setFootWidth] = useState<"normal" | "wide" | "">("");
+  const [brandId, setBrandId] = useState("");
+  const [sizeLabel, setSizeLabel] = useState("");
+
+  const [brands, setBrands] = useState<BrandResponse[]>([]);
+  // 今登録されている普段の靴（保存するときに、古いものを消すために覚えておく）
+  const [savedShoes, setSavedShoes] = useState<ReferenceShoeResponse[]>([]);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // 開いたとき: ログインを確かめ、今の足の情報・普段の靴・ブランドの一覧を読み込む
+  useEffect(() => {
+    let active = true; // 読み込み中に画面を離れたら、何もしない
+    (async () => {
+      if (!auth) {
+        setError("ログインの準備ができていません（Firebase の設定がありません）");
+        setLoading(false);
+        return;
+      }
+      // ページを開いた直後は、前回のログインを Firebase が思い出している途中なので、終わるまで待つ
+      await auth.authStateReady();
+      if (!active) return;
+      if (!auth.currentUser) {
+        // 未ログイン: ログインしたらここへ戻ってもらう（docs/03 2.3）
+        navigate("/login", { replace: true, state: { from: PAGE_PATH } });
+        return;
+      }
+      try {
+        // 3つは互いに関係ないので、同時に呼ぶ
+        const [profile, shoes, allBrands] = await Promise.all([
+          getFootProfile(),
+          getReferenceShoes(),
+          getBrands(),
+        ]);
+        if (!active) return;
+        setBrands(allBrands.filter((b) => REFERENCE_BRAND_NAMES.includes(b.name.toLowerCase())));
+        setSavedShoes(shoes);
+        // 登録済みなら入力欄に入れておく（編集のとき）
+        if (profile.foot_length !== null) setFootLength(profile.foot_length.toFixed(1));
+        if (profile.foot_width !== null) setFootWidth(profile.foot_width);
+        if (shoes.length > 0) {
+          setBrandId(String(shoes[0].brand_id));
+          setSizeLabel(shoes[0].size_label);
+        }
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof ApiError && err.code === "USER_NOT_REGISTERED") {
+          // Firebase にはいるが A-01 がまだ。ニックネームの入力へ（docs/05 1.1）
+          navigate("/signup", { replace: true, state: { from: from ?? "/" } });
+          return;
+        }
+        setError(err instanceof ApiError ? err.message : "予期しないエラー");
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+    // 開いたときに1回だけ動かす
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault(); // ページの再読み込みを止める
+
+    // 入力を確かめる（3つとも必須）
+    const length = Number(footLength);
+    if (footLength.trim() === "" || Number.isNaN(length)) {
+      setError("足長を cm で入れてください（例: 26.5）");
+      return;
+    }
+    if (length < FOOT_LENGTH_MIN || length > FOOT_LENGTH_MAX) {
+      setError(`足長は ${FOOT_LENGTH_MIN}〜${FOOT_LENGTH_MAX} cm の間で入れてください（mm ではなく cm です）`);
+      return;
+    }
+    if (footWidth === "") {
+      setError("足幅を選んでください");
+      return;
+    }
+    if (brandId === "") {
+      setError("普段履いている靴のブランドを選んでください");
+      return;
+    }
+    const size = Number(sizeLabel);
+    if (sizeLabel.trim() === "" || Number.isNaN(size) || size <= 0) {
+      setError("普段履いている靴のサイズを cm で入れてください（例: 27.0）");
+      return;
+    }
+
+    setError(null);
+    setSubmitting(true);
+    try {
+      // 1. 足長・足幅（A-04）。cm は小数第1位までにそろえる（docs/05 1.6）
+      await saveFootProfile({ foot_length: Math.round(length * 10) / 10, foot_width: footWidth });
+
+      // 2. 普段の靴（今は1人1足）。前と同じなら何もしない
+      const newShoe = { brand_id: Number(brandId), size_label: size.toFixed(1) };
+      const unchanged =
+        savedShoes.length === 1 &&
+        savedShoes[0].brand_id === newShoe.brand_id &&
+        savedShoes[0].size_label === newShoe.size_label;
+      if (!unchanged) {
+        // 先に足してから古いものを消す（途中で失敗しても「0足」にならないように）
+        const created = await createReferenceShoe(newShoe);
+        for (const old of savedShoes) {
+          await deleteReferenceShoe(old.reference_shoe_id);
+        }
+        setSavedShoes([created]);
+      }
+
+      // 3. 進む先（docs/03 2.3）。replace:「戻る」でこの画面に戻ってこないようにする
+      navigate(from ?? "/mypage", { replace: true });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "予期しないエラー");
+      setSubmitting(false);
+    }
+  };
+
+  if (loading) {
+    return <p style={{ textAlign: "center" }}>読み込み中…</p>;
+  }
+
+  return (
+    <div style={{ maxWidth: "420px", margin: "32px auto", padding: "0 16px" }}>
+      <h1>足の情報</h1>
+      <p>あなたの足に合う靴を探すために使います。3つとも入れてください。</p>
+
+      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+        {/* 1. 足長 */}
+        <label>
+          足長（cm）
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.1"
+            min={FOOT_LENGTH_MIN}
+            max={FOOT_LENGTH_MAX}
+            required
+            placeholder="26.5"
+            value={footLength}
+            onChange={(e) => setFootLength(e.target.value)}
+            style={{ display: "block", width: "100%" }}
+          />
+        </label>
+        <details>
+          <summary>足長の測り方</summary>
+          <ol style={{ margin: "8px 0", paddingLeft: "20px" }}>
+            <li>紙を壁にぴったり付けて床に置き、かかとを壁に付けて立つ</li>
+            <li>いちばん長い指の先に、床と垂直に印を付ける</li>
+            <li>壁から印までの長さを測る。左右で違うときは長いほうを入れる</li>
+          </ol>
+        </details>
+
+        {/* 2. 足幅 */}
+        <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
+          <legend>足幅</legend>
+          <label style={{ marginRight: "16px" }}>
+            <input
+              type="radio"
+              name="foot_width"
+              value="normal"
+              required
+              checked={footWidth === "normal"}
+              onChange={() => setFootWidth("normal")}
+            />
+            普通
+          </label>
+          <label>
+            <input
+              type="radio"
+              name="foot_width"
+              value="wide"
+              checked={footWidth === "wide"}
+              onChange={() => setFootWidth("wide")}
+            />
+            幅広
+          </label>
+        </fieldset>
+
+        {/* 3. 普段の靴 */}
+        <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
+          <legend>普段履いている靴（1足）</legend>
+          <div style={{ display: "flex", gap: "8px" }}>
+            <label style={{ flex: 1 }}>
+              ブランド
+              <select
+                required
+                value={brandId}
+                onChange={(e) => setBrandId(e.target.value)}
+                style={{ display: "block", width: "100%" }}
+              >
+                <option value="">選んでください</option>
+                {brands.map((b) => (
+                  <option key={b.brand_id} value={b.brand_id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={{ flex: 1 }}>
+              サイズ（cm）
+              <input
+                type="number"
+                inputMode="decimal"
+                step="0.5"
+                min="10"
+                max="40"
+                required
+                placeholder="27.0"
+                value={sizeLabel}
+                onChange={(e) => setSizeLabel(e.target.value)}
+                style={{ display: "block", width: "100%" }}
+              />
+            </label>
+          </div>
+        </fieldset>
+
+        {error !== null && (
+          <p role="alert" style={{ color: "crimson", margin: 0 }}>
+            {error}
+          </p>
+        )}
+        <button type="submit" disabled={submitting}>
+          {submitting ? "保存中…" : "保存する"}
+        </button>
+      </form>
+    </div>
+  );
+}
+
+export default FootProfilePage;
