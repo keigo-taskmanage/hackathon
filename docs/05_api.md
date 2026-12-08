@@ -1,7 +1,7 @@
 # 05. API 設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-08 18:05
+> 最終更新: 2026-12-08 22:52
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md), [04_database.md](04_database.md)
 
 ## 0. 前提
@@ -367,6 +367,9 @@
 }
 ```
 - `my_fit_size` はログインして足の情報がある場合だけ値が入る（それ以外は null）
+- `listings` には、**全部のサイズの、出品中（on_sale）の出品だけ**を入れる（売れた・削除した出品は入れない）。安い順で返す
+  - フロントは `size_label === my_fit_size` の出品を「合うサイズの出品」、それ以外を「他のサイズの出品」に分ける（03 の S-03）
+- フィット報告の集計（F-19、Could）は今は返さない。作るときに、A-22 に項目を足すか別の API にするかを決める（02 の OPEN-09 が決まってから）
 - `size_cm` は「その他」の出品では `null`。値はメーカーのサイズ表の cm の数字（04 の size_charts）
 - `size_chart` の各行にも `size_cm` を入れる
 
@@ -399,17 +402,20 @@
 ```
 - 「その他」の出品は `model_id`・`size_cm`・`foot_length_min`・`foot_length_max`・`is_my_fit` が `null`。ブランド名などは `other_*` の値を入れる
 - `is_my_fit` は、ゲストと足の情報が未登録の人も `null`。`is_mine` はゲストなら `false`
+- 削除した（deleted）出品も、404 にせず `"status": "deleted"` を付けてそのまま返す（売れた出品も `"sold"` で返す）。購入できるのは `on_sale` のときだけ（A-41 では削除済みは 404）
 - `purpose_names` は、「その他」の出品では選んだ用途1つだけの配列
 
 ### A-31 画像のアップロード / A-32 サイズタグの読み取り
 ```json
 // A-31 返る値 ImageUploadResponse
-{ "url": "https://.../1.jpg" }
+{ "url": "https://storage.googleapis.com/<バケット名>/listings/xxxx.jpg" }
 // A-32 送る値 TagRecognitionRequest
 { "image_url": "https://.../tag.jpg" }
 // A-32 返る値 TagRecognitionResponse（分からないものは null）
 { "brand_id": 1, "model_id": 10, "size_label": "26.5" }
 ```
+- A-31: 送れるのは **JPEG・PNG、1枚 10MB まで**。それ以外は 400 `VALIDATION_ERROR`。1回に1枚。保存先は Cloud Storage（06 の4章）で、返す URL はそのままブラウザで開ける
+- **A-32 は最初の1周では作らない**（F-20 は Should。Keigo の決定）
 
 ### A-33 予測価格
 `POST /listings/price-prediction`
@@ -424,6 +430,10 @@
 ```
 - F-16（Should）を作るときは、`{ "quick_sale_price": 8500, "high_price": 11000 }` のように目的別の価格を追加する
 - 予測に使う入力項目は、ML の設計（07）で見直す
+- **最初の1周の計算（仮。機械学習のモデルができたら入れ替える）**:
+  - 基準の価格 = 同じモデルの出品（on_sale と sold）の価格の中央値。出品がない・「その他」（`model_id` が null）のときは 10000 円
+  - 予測価格 = 基準の価格 × 状態の係数（A 1.2 ／ B 1.0 ／ C 0.8 ／ D 0.6）を、100 円単位に丸める
+  - 係数と 10000 円は仮の値。教師あり学習（ML-01、Must）は 07 を作ってから入れる
 
 ### A-34 出品する
 `POST /listings`
@@ -594,3 +604,6 @@ async def purchase_listing(
 | 2026-12-08 | 例の表記サイズを EU（42.5）から cm（26.5）に直した | 04 で size_label を全ブランド cm にしたため |
 | 2026-12-08 | A-34（A-35 も同じ）の文字の長さの上限を書いた | back 共通がテーブルを作ったときの列の長さに合わせ、長すぎる入力が 500 にならないようにするため |
 | 2026-12-08 | A-21: ゲスト・足の情報が未登録の人は fit=true でも絞り込まず `fit_applied` で知らせる。「その他」の出品を `other_listings` で別に返す（fit が効いているときは空）。合うサイズの判定の仕方を書いた | Keigo の決定（02 の OPEN-06、03 の OPEN-S1・S2） |
+| 2026-12-08 | A-22 の listings は全サイズの出品中（on_sale）だけ、安い順と書いた。フィット報告の集計（F-19）は今は返さない | front S-03 の提案。S-03 の「他のサイズも見る」のため。F-19 は Could で、フィット報告の選択肢（OPEN-09）も未決のため |
+| 2026-12-08 | A-23 は削除した出品も 404 にせず `status: "deleted"` で返す | Keigo の決定（back 2.3 の提案）。マイページや取引の履歴から開いたときにも、出品の中身を見られるようにするため |
+| 2026-12-08 | A-31 の写真の決まり（JPEG・PNG、10MB まで）を書いた。A-32 は最初の1周では作らない。A-33 の最初の1周の計算（中央値 × 状態の係数、仮）を書いた | Keigo の決定（設計相談のおすすめどおり）。出品の1周を先に通すため |

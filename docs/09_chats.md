@@ -1,7 +1,7 @@
 # 09. チャットの役割と進捗
 
 > ステータス: 運用中
-> 最終更新: 2026-12-08 18:05
+> 最終更新: 2026-12-08 22:52
 > 関連: [08_progress.md](08_progress.md)、ルールの正は `CLAUDE.md`
 
 チャットごとに「何の担当か」「どこで作業するか」「どこまで進んだか」「次に何をするか」を1枚にまとめたもの。
@@ -34,15 +34,15 @@
 | front S-01 ホーム | `HomePage.tsx`（A-13, A-14） | ブランチ `front-S01`（作業フォルダなし） | 動いている | 用途の一覧を表示（3-6） | 検索結果（S-02）ができたら、そこへのつながりを確かめる |
 | front S-07/08 会員登録・ログイン | `SignupPage.tsx`・`LoginPage.tsx`（A-01, A-02） | `/home/keigo/hackathon-S0708`（`front-S07-08`） | 本番に出た | S-07・S-08（PR #34）。戻り先は `state.from`（03 の 2.3） | **本物のアカウントで会員登録 → ログイン → S-09 へ進む流れを確かめる** |
 | front S-09 足の情報 | `/mypage/foot-profile`（A-03〜A-07, A-11） | `/home/keigo/hackathon-S09`（`front-S09`） | 本番に出た | S-09（PR #36） | 本番の A-03〜A-07 とつないで確かめる |
-| front S-02 検索結果 | `SearchPage.tsx`（A-21） | `/home/keigo/hackathon-S02`（`front-S02`） | 作業中 | ― | 2026-12-08 に開始。OPEN-06・S1・S2 は決めた（03 の S-02、05 の A-21） |
-| front S-03 モデル詳細 | `ModelDetailPage.tsx`（A-22） | `/home/keigo/hackathon-S03`（`front-S03`） | 作業中 | ― | 2026-12-08 に開始 |
+| front S-02 検索結果 | `SearchPage.tsx`（A-21） | `/home/keigo/hackathon-S02`（`front-S02`） | 本番に出た | S-02（PR #49） | 2026-12-08 に開始。OPEN-06・S1・S2 は決めた（03 の S-02、05 の A-21） |
+| front S-03 モデル詳細 | `ModelDetailPage.tsx`（A-22） | `/home/keigo/hackathon-S03`（`front-S03`） | 本番に出た | S-03（PR #50） | 2026-12-08 に開始 |
 | front S-04 出品詳細 | `ListingDetailPage.tsx`（A-23） | ― | 未開始 | ― | |
 | front S-05/06 購入 | `PurchasePage.tsx`（A-41） | ― | 未開始 | ― | 未ログインなら S-08 へ（03 の 2.3 の `state.from`） |
 | front S-10 マイページ | `MyPage.tsx`（A-02, A-51, A-52） | ― | 未開始 | ― | |
 | front S-11 取引画面 | （A-42〜A-45） | ― | 未開始 | ― | 先に OPEN-09（フィット報告）を決める |
-| front S-12 出品：モデル選択 | （A-11, A-12, A-31, A-32） | ― | 未開始 | ― | |
-| front S-13 出品：詳細入力 | （A-13, A-14, A-31, A-33, A-34） | ― | 未開始 | ― | |
-| front S-14/15 出品完了・編集 | （A-35, A-36） | ― | 未開始 | ― | |
+| front S-12 出品：モデル選択 | `/sell`（A-11, A-12, A-31） | `/home/keigo/hackathon-S12`（`front-S12`） | 作業中 | ― | A-32 は作らない |
+| front S-13 出品：詳細入力 | `/sell/details`（A-13, A-14, A-31, A-33, A-34） | `/home/keigo/hackathon-S13`（`front-S13`） | 作業中 | ― | |
+| front S-14/15 出品完了・編集 | `/sell/done/:listingId`・`/listings/:listingId/edit`（A-23, A-35, A-36） | `/home/keigo/hackathon-S1415`（`front-S14-15`） | 作業中 | ― | |
 
 ## 3. back チャット（`hackathon-backend/`）
 
@@ -53,8 +53,8 @@ back のチャットは、どれも `/home/keigo/hackathon`（ブランチ `hack
 | back 共通 | `main.py`・`errors.py`・`auth.py`・`models.py`・`migrations/` | 動いている | CORS（1-2）、手元の環境（2.5）、`errors.py`（2-1）、Alembic（3-1〜3-3）、`auth.py`・users（2-3）、Phase 4 のテーブルと初期データ（4-0b・4-0d） | 頼まれたときにテーブルを変える。price_evaluations のビューは A-33 の後 |
 | back 2.1 会員・足の情報 | A-01〜A-07 | 本番に出た | A-01・A-02、A-03〜A-07（本番でトークンなしなら 401 を確認） | **本物のトークンで確かめる**（front S-07/08・S-09 と一緒に） |
 | back 2.2 マスタ | A-11〜A-14 | 動いている | A-11〜A-14、A-12 の `purpose_ids`（4-0c） | なし（データが増えたら確かめる） |
-| back 2.3 検索・閲覧 | A-21〜A-23 | 未開始 | ― | OPEN-06・S1・S2 は決めた。S-02・S-03 を本番で確かめるのに要る。出品のデータ（出品の機能 or 仮のデータ）も要る |
-| back 2.4 出品 | A-31〜A-36 | 未開始 | ― | 画像の保存先（Cloud Storage）の準備。状態は最初の1周は売り手が選ぶ |
+| back 2.3 検索・閲覧 | A-21〜A-23 | 本番に出た | A-21〜A-23（PR #52）。本番で A-21・A-22 の形を確認 | OPEN-06・S1・S2 は決めた。S-02・S-03 を本番で確かめるのに要る。出品のデータ（出品の機能 or 仮のデータ）も要る |
+| back 2.4 出品 | A-31〜A-36 | 作業中 | ― | A-32 は作らない。A-33 は仮の計算。バケット（4-8）と requirements.txt（4-9）が要る |
 | back 2.5 購入・取引 | A-41〜A-45 | 未開始 | ― | OPEN-09 を決めてから |
 | back 2.6 マイページ | A-51, A-52 | 未開始 | ― | |
 | back 2.7 機械学習 | A-61 | 未開始 | ― | テーマ（OPEN-08）が決まってから |
@@ -71,3 +71,6 @@ back のチャットは、どれも `/home/keigo/hackathon`（ブランチ `hack
 |---|---|---|
 | 2026-12-08 | チャットごとの役割と進捗をまとめたこのファイルを作った | チャットが増え、どのチャットがどこまで進んだかを1枚で見られるようにするため（Keigo の依頼） |
 | 2026-12-08 | front S-02・S-03 を始めた（作業フォルダは worktree で分ける） | 並行して進めるため |
+| 2026-12-08 | back 2.3 を始めた | S-02・S-03 を本番で確かめるため |
+| 2026-12-08 | S-02・S-03・back 2.3 が本番に出た | 出品がないので中身のある状態は未確認 |
+| 2026-12-08 | 出品の4チャット（back 2.4・S-12・S-13・S-14/15）を始めた | 並行して進めるため |
