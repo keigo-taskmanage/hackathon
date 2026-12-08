@@ -1,7 +1,7 @@
 # 05. API 設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-06 22:33
+> 最終更新: 2026-12-08 18:05
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md), [04_database.md](04_database.md)
 
 ## 0. 前提
@@ -36,6 +36,18 @@
 ```
 - 「ログイン」欄が **必要** の API は、トークンがないと 401 を返す
 - 「任意」の API は、トークンがあれば会員向けの情報（例: 自分に合うサイズ）も返す
+
+トークンと会員の状態ごとの扱い:
+
+| 状態 | 「必要」の API（`get_current_user`） | 「任意」の API（`get_optional_user`） |
+|---|---|---|
+| トークンなし | 401 `UNAUTHORIZED` | ゲスト（`None`） |
+| トークンが正しくない・期限切れ | 401 `UNAUTHORIZED` | **401 `UNAUTHORIZED`**（ゲストにしない。付けたのに通らないのは異常なので、フロントに気づかせる） |
+| トークンは正しいが、users にいない（A-01 の前） | 403 `USER_NOT_REGISTERED`（フロントはこれを見て S-07 のニックネーム入力へ戻す） | ゲスト（`None`） |
+| 会員 | 会員（`User`） | 会員（`User`） |
+
+- トークンの確認は Google の公開鍵で行う。Cloud Run の特別な権限やサービスアカウントの鍵は要らない
+- Firebase のプロジェクト ID は、手元と本番で同じなので `auth.py` に直接書く（環境変数にしない）
 
 ### 1.2 Gemini API の呼び出し
 - **Gemini API はバックエンドからだけ呼ぶ**。API キーをフロントに置くと、誰でも見られてしまうため
@@ -83,7 +95,7 @@
 | 金額 | 整数（円） | `9000` |
 | 日時 | ISO 8601 の文字列（UTC） | `"2026-12-02T09:30:00Z"` |
 | 値がない | 項目を省かず `null` を入れる | `"description": null` |
-| 表記サイズ | 文字列 | `"42.5"` |
+| 表記サイズ | 文字列。cm の数字で小数第1位まで（04 の size_charts.csv） | `"26.5"` |
 | 足の長さ・サイズの cm | 数値（cm、小数第1位まで） | `26.5` |
 
 決まった文字だけを使う項目:
@@ -94,6 +106,7 @@
 | 出品の `status` | `on_sale` / `sold` / `deleted` |
 | 取引の `status`（`order_status`） | `purchased` / `shipped` / `delivered` |
 | 写真の `kind` | `normal` / `size_tag` |
+| `foot_width` | `normal`（普通）/ `wide`（幅広） |
 | `my_role` | `buyer` / `seller` |
 | `length_fit` / `width_fit` | 未決（02 の OPEN-09） |
 
@@ -108,7 +121,7 @@
 | 404 | `NOT_FOUND` | 見つからない（存在しない URL も含む） |
 | 405 | `METHOD_NOT_ALLOWED` | URL は合っているが、メソッドが違う（例: `POST /hello`） |
 | 409 | `USER_ALREADY_EXISTS` | A-01 を2回呼んだ |
-| 409 | `LISTING_SOLD_OUT` | すでに売り切れ |
+| 409 | `LISTING_SOLD_OUT` | すでに売り切れ。売れた出品を編集・削除しようとしたとき（A-35, A-36）も |
 | 409 | `INVALID_ORDER_STATUS` | 順番が違う操作（発送前の受け取り、到着前のフィット報告など） |
 | 409 | `FIT_REPORT_ALREADY_EXISTS` | フィット報告が2回目 |
 | 500 | `INTERNAL_ERROR` | 予期しないエラー |
@@ -133,14 +146,14 @@
 | 場所 | 名前 | 役割 |
 |---|---|---|
 | フロント `src/api/client.ts` | `apiFetch<T>(path, options)` | URL の先頭とトークンを付けて送り、JSON を `T` 型で返す。失敗したら `ApiError` を投げる |
-| フロント `src/api/client.ts` | `apiFetch<T>(path, options)` の URL | `REACT_APP_API_URL` ＋ `/api/v1` ＋ `path`。疎通確認用の `/hello` は `/api/v1` を付けずに呼ぶ（`HelloCheck`） |
+| フロント `src/api/client.ts` | `apiFetch<T>(path, options)` の URL | `REACT_APP_API_URL` ＋ `/api/v1` ＋ `path` |
 | フロント `src/api/client.ts` | `ApiError` | `status`・`code`・`message` を持つエラー |
 | バック `api/auth.py` | `get_current_user` | トークンを確認し、会員（`User`）を返す。「必要」の API で使う |
 | バック `api/auth.py` | `get_optional_user` | 未ログインなら `None` を返す。「任意」の API で使う |
 | バック `api/auth.py` | `get_firebase_claims` | トークンの確認だけを行う。会員登録前の A-01 で使う |
 | バック `api/errors.py` | `AppError(status, code, message)` | 1.3 の形のエラーを返すために投げる |
 
-- バックの URL の先頭の `/api/v1` は、**`main.py` でまとめて付ける**（`app.include_router(router, prefix="/api/v1")`）。各 router には書かない。`/hello` だけは付けない
+- バックの URL の先頭の `/api/v1` は、**`main.py` でまとめて付ける**（`app.include_router(router, prefix="/api/v1")`）。各 router には書かない。`/hello` だけは付けない（フロントからは呼ばない。Cloud Run が動いているかを、ブラウザや curl で確かめるために残す）
 
 #### フロントの中だけで使う code
 1.3 の形の返事が来なかったとき、`ApiError` には次の値を入れる。**バックはこの code を返さない。**
@@ -250,29 +263,32 @@
 ### A-01〜A-07 会員・足の情報
 ```json
 // A-01 送る値 UserCreateRequest（メールアドレスはトークンから取るので送らない）
-{ "nickname": "けいご" }
+{ "nickname": "けいご" }  // 1〜50 文字
 // A-01, A-02 返る値 UserResponse
 { "user_id": 1, "email": "user@example.com", "nickname": "けいご" }
 // A-04 送る値 FootProfileRequest ／ A-03, A-04 返る値 FootProfileResponse（同じ形）
-{ "foot_length": 26.5, "foot_width": null }
+{ "foot_length": 26.5, "foot_width": "normal" }
 // A-06 送る値 ReferenceShoeCreateRequest
 { "brand_id": 2, "size_label": "27.0" }
 // A-05（配列）, A-06 返る値 ReferenceShoeResponse
 { "reference_shoe_id": 5, "brand_id": 2, "brand_name": "adidas", "size_label": "27.0" }
 ```
-- `foot_width` の形は未決（03 の OPEN-S5）。A-03 で未登録のときは、404 ではなく 200 で `{ "foot_length": null, "foot_width": null }` を返す
+- A-04 では `foot_length` と `foot_width` の両方が必須。A-03 で未登録のときは、404 ではなく 200 で `{ "foot_length": null, "foot_width": null }` を返す（会員登録の直後や、S-09 へ戻すかの判断に使う）
+- 普段の靴は今は1人1足（03 の S-09）。足りているかは画面で確かめ、A-06 は件数を制限しない
+- 普段の靴のブランドは adidas・NIKE だけ（A-11 は登山のブランドも返すので、画面で絞る）
 
 ### A-11〜A-14 マスタ（どれも配列で返す）
 ```json
 // A-11 BrandResponse
 { "brand_id": 2, "name": "adidas" }
 // A-12 BrandModelResponse
-{ "model_id": 10, "name": "登山靴モデルA", "model_code": "ABC-123", "purpose_id": 2 }
+{ "model_id": 10, "name": "登山靴モデルA", "model_code": "ABC-123", "purpose_ids": [2, 6] }
 // A-13 PurposeResponse
 { "purpose_id": 2, "name": "登山" }
 // A-14 ConditionRankResponse
 { "condition_rank": "A", "description": "未決" }
 ```
+- A-12 の `purpose_ids` は配列（1つのモデルに用途が複数あってよい。04 の model_purposes）
 
 ### A-21 モデルの検索
 `GET /models/search?keyword=モデルA&purpose_id=1&condition=A,B&price_max=15000&fit=true&sort=price_asc&page=1`
@@ -284,27 +300,48 @@
 | condition | 任意 | 状態ランク A〜D（複数可） |
 | brand_id | 任意 | ブランド |
 | price_min / price_max | 任意 | 価格帯 |
-| fit | 任意 | true なら自分の足に合うサイズの出品があるモデルだけ（初期値 true。ゲスト・足の情報が未登録の人の扱いは 02 の OPEN-06） |
+| fit | 任意 | true なら自分の足に合うサイズの出品があるモデルだけ（初期値 true）。**ゲストと足の情報が未登録の人は、true でも絞り込まない**（レスポンスの `fit_applied` が false になる） |
 | sort | 任意 | price_asc（安い順）／ newest（新着順） |
 
 レスポンス（200）:
 ```json
 {
   "total": 12,
+  "fit_applied": true,
   "items": [
     {
       "model_id": 10,
       "brand_name": "ブランドA",
       "model_name": "登山靴モデルA",
       "image_url": "https://...",
-      "purpose_name": "登山",
+      "purpose_names": ["登山", "キャンプ"],
       "min_price": 9000,
       "listing_count": 3
+    }
+  ],
+  "other_listings": [
+    {
+      "listing_id": 600,
+      "brand_name": "ブランドB",
+      "model_name": "古い登山靴",
+      "purpose_names": ["登山"],
+      "size_label": "26.5",
+      "condition_rank": "C",
+      "price": 5000,
+      "thumbnail_url": "https://..."
     }
   ]
 }
 ```
-- 「その他」の出品を検索結果に含めるかは未決（03 の OPEN-S1）
+- `purpose_id` で絞るときは、そのモデルの用途のどれか1つが合えば出す
+- `image_url` は `null` のことがある（04 の shoe_models）。フロントは仮の画像を出す（A-22 も同じ）
+- 「合うサイズ」の判定: ログイン中の人の足長（foot_profiles.foot_length）が、出品のサイズの行（size_charts。モデル独自の表があればそれ、なければブランド共通の表）の foot_length_min〜foot_length_max に入っていれば合う
+- `fit_applied`: 実際に「サイズに合う」で絞り込んだら true。`fit=false` を送ったとき、またはゲスト・足の情報が未登録の人のときは false。フロントは false で `fit=true` のとき、「ログインして足の情報を登録すると、合う靴だけを表示できます」と案内する（02 の OPEN-06）
+- `other_listings`: 「その他」の出品（モデルなし）を、モデルのカードとは別の欄に出すための一覧（03 の S-02）
+  - **`fit_applied` が true のときは空の配列**（cm に直せず、合うか分からないため。03 の OPEN-S2）
+  - ほかの条件は同じように効く: `keyword` は other_brand_name・other_model_name、`purpose_id` は other_purpose_id、`condition`・`price_min`/`price_max` はそのまま。`brand_id` を指定したときは空
+  - 出品中（on_sale）だけ。`sort` の順に最大20件。ページ分けはしない（`total` にも数えない）
+  - `brand_name`・`model_name` は other_brand_name・other_model_name の値
 
 ### A-22 モデル詳細
 `GET /models/10`
@@ -317,20 +354,21 @@
   "model_name": "登山靴モデルA",
   "model_code": "ABC-123",
   "is_wide": false,
-  "purpose_name": "登山",
+  "purpose_names": ["登山", "キャンプ"],
   "image_url": "https://...",
-  "my_fit_size": "42.5",
+  "my_fit_size": "26.5",
   "size_chart": [
-    { "size_label": "42", "foot_length_min": 26.2, "foot_length_max": 26.4 },
-    { "size_label": "42.5", "foot_length_min": 26.5, "foot_length_max": 26.8 }
+    { "size_label": "26.0", "size_cm": 26.0, "foot_length_min": 25.5, "foot_length_max": 25.9 },
+    { "size_label": "26.5", "size_cm": 26.5, "foot_length_min": 26.0, "foot_length_max": 26.4 }
   ],
   "listings": [
-    { "listing_id": 500, "size_label": "42.5", "size_cm": 26.5, "condition_rank": "B", "price": 9000, "thumbnail_url": "https://..." }
+    { "listing_id": 500, "size_label": "26.5", "size_cm": 26.5, "condition_rank": "B", "price": 9000, "thumbnail_url": "https://..." }
   ]
 }
 ```
 - `my_fit_size` はログインして足の情報がある場合だけ値が入る（それ以外は null）
-- `size_cm` は「その他」の出品では `null`。値の決め方は 04 の OPEN-D12
+- `size_cm` は「その他」の出品では `null`。値はメーカーのサイズ表の cm の数字（04 の size_charts）
+- `size_chart` の各行にも `size_cm` を入れる
 
 ### A-23 出品詳細
 `GET /listings/500` → `ListingDetailResponse`
@@ -340,14 +378,15 @@
   "model_id": 10,
   "brand_name": "ブランドA",
   "model_name": "登山靴モデルA",
-  "purpose_name": "登山",
-  "size_label": "42.5",
+  "purpose_names": ["登山", "キャンプ"],
+  "size_label": "26.5",
   "size_cm": 26.5,
-  "foot_length_min": 26.5,
-  "foot_length_max": 26.8,
+  "foot_length_min": 26.0,
+  "foot_length_max": 26.4,
   "is_my_fit": true,
   "condition_rank": "B",
   "price": 9000,
+  "purchase_year": 2023,
   "description": null,
   "status": "on_sale",
   "seller_nickname": "たろう",
@@ -360,6 +399,7 @@
 ```
 - 「その他」の出品は `model_id`・`size_cm`・`foot_length_min`・`foot_length_max`・`is_my_fit` が `null`。ブランド名などは `other_*` の値を入れる
 - `is_my_fit` は、ゲストと足の情報が未登録の人も `null`。`is_mine` はゲストなら `false`
+- `purpose_names` は、「その他」の出品では選んだ用途1つだけの配列
 
 ### A-31 画像のアップロード / A-32 サイズタグの読み取り
 ```json
@@ -368,7 +408,7 @@
 // A-32 送る値 TagRecognitionRequest
 { "image_url": "https://.../tag.jpg" }
 // A-32 返る値 TagRecognitionResponse（分からないものは null）
-{ "brand_id": 1, "model_id": 10, "size_label": "42.5" }
+{ "brand_id": 1, "model_id": 10, "size_label": "26.5" }
 ```
 
 ### A-33 予測価格
@@ -376,7 +416,7 @@
 
 リクエスト:
 ```json
-{ "model_id": 10, "size_label": "42.5", "condition_rank": "B" }
+{ "model_id": 10, "size_label": "26.5", "condition_rank": "B" }
 ```
 レスポンス（200）:
 ```json
@@ -392,17 +432,30 @@
 ```json
 {
   "model_id": 10,
-  "size_label": "42.5",
+  "size_label": "26.5",
   "condition_rank": "B",
   "price": 9000,
   "predicted_price": 9500,
+  "purchase_year": 2023,
   "description": "2シーズン使用しました",
-  "image_urls": ["https://.../1.jpg"],
+  "image_urls": ["https://.../1.jpg", "https://.../2.jpg", "https://.../3.jpg"],
   "size_tag_image_url": "https://.../tag.jpg"
 }
 ```
 - 「その他」の場合は `model_id` の代わりに `other_brand_name`・`other_model_name`・`other_purpose_id` を送る
-- `size_tag_image_url` がない場合は 400
+- 必須: `model_id`（「その他」なら `other_*` の3つ）・`size_label`・`condition_rank`・`price`・`purchase_year`・`image_urls`・`size_tag_image_url`。足りなければ 400 `VALIDATION_ERROR`
+- `image_urls` はサイズタグ以外の写真で **3〜9枚**（サイズタグと合わせて10枚まで）。範囲外なら 400 `VALIDATION_ERROR`
+- `purchase_year` は西暦の整数（例: 2023）
+- 文字の長さの上限（DB の列に合わせる。超えたら 400 `VALIDATION_ERROR`。500 にしない）:
+
+| 項目 | 上限 |
+|---|---|
+| `other_brand_name` | 1〜100 文字 |
+| `other_model_name` | 1〜200 文字 |
+| `size_label` | 20 文字（「その他」のときだけ自由入力。モデルがあるときはサイズ表の値から選ぶ） |
+| `image_urls` の各 URL・`size_tag_image_url` | 1000 文字（A-31 が返した URL をそのまま送る） |
+| `description` | 上限なし |
+- `condition_rank` は、最初の1周は売り手が選んだ値を送る（写真から AI が採点する形は 02b が決まってから）
 
 レスポンス（201）:
 ```json
@@ -411,6 +464,8 @@
 
 ### A-35 出品を編集する
 `ListingUpdateRequest` は A-34 と同じ項目から `predicted_price` を除いたもの（出品時に表示した予測価格を残すため）。一部だけでなく**全項目を送る**。
+
+- A-35・A-36 は、出品の `status` が `on_sale` のときだけできる。`sold` なら 409 `LISTING_SOLD_OUT`、`deleted` なら 404 `NOT_FOUND`。自分の出品でなければ 403 `FORBIDDEN`
 
 ### A-41 購入する
 `POST /listings/500/purchase`（リクエストの本文なし）
@@ -442,7 +497,7 @@
   "status": "shipped",
   "brand_name": "ブランドA",
   "model_name": "登山靴モデルA",
-  "size_label": "42.5",
+  "size_label": "26.5",
   "condition_rank": "B",
   "price": 9000,
   "thumbnail_url": "https://...",
@@ -478,11 +533,11 @@
 ```json
 // A-51 MyListingsResponse
 { "total": 1, "items": [
-  { "listing_id": 500, "brand_name": "ブランドA", "model_name": "登山靴モデルA", "size_label": "42.5", "price": 9000,
+  { "listing_id": 500, "brand_name": "ブランドA", "model_name": "登山靴モデルA", "size_label": "26.5", "price": 9000,
     "thumbnail_url": "https://...", "status": "sold", "order_id": 900, "order_status": "shipped" } ] }
 // A-52 MyOrdersResponse
 { "total": 1, "items": [
-  { "order_id": 900, "brand_name": "ブランドA", "model_name": "登山靴モデルA", "size_label": "42.5", "price": 9000,
+  { "order_id": 900, "brand_name": "ブランドA", "model_name": "登山靴モデルA", "size_label": "26.5", "price": 9000,
     "thumbnail_url": "https://...", "order_status": "shipped", "purchased_at": "2026-12-02T09:30:00Z" } ] }
 ```
 - A-51 の `order_id` と `order_status` は、売れていなければ `null`
@@ -513,7 +568,7 @@ async def purchase_listing(
 
 このファイルだけの未決事項はなし。
 
-ほかの資料の未決事項で、ここの形が変わるもの: 04 の OPEN-D12（size_cm の値の決め方）、03 の OPEN-S5（足幅）、02 の OPEN-09（フィット報告の選択肢）、02b（状態のスコア）
+ほかの資料の未決事項で、ここの形が変わるもの: 02 の OPEN-09（フィット報告の選択肢）、02b（状態のスコア）
 
 ## 5. 決定ログ
 
@@ -532,3 +587,10 @@ async def purchase_listing(
 | 2026-12-06 | フロントの中だけで使う code（`NETWORK_ERROR`・`UNKNOWN_ERROR`）と、`apiFetch` の URL の作り方（`/api/v1` を付ける）を 1.8 に書いた | 1.3 の形でない返事も、フロントで同じように扱えるようにするため（front 共通の提案） |
 | 2026-12-06 | バックの `/api/v1` は main.py でまとめて付ける | 各チャットの router での書き忘れや二重付けを防ぐため（back 共通の提案） |
 | 2026-12-06 | A-12 は、ないブランドの ID なら 404 `NOT_FOUND`。モデルが0件なら空の配列 | 「ブランドがない」と「モデルがない」をフロントで見分けられるようにするため（back 2.2 の提案） |
+| 2026-12-07 | `HelloCheck` がなくなったので、1.8 から「`/hello` はフロントから `/api/v1` を付けずに呼ぶ」を消した。バックの `/hello` は動作確認用に残す | フロントはもう `/hello` を呼ばないため（front 共通の報告）。`/hello` は、本番が動いているかを手軽に確かめるのに使っているため |
+| 2026-12-07 | `foot_width` を `normal`／`wide` に決めた。A-12 の `purpose_ids`、A-21〜A-23 の `purpose_names` を配列にした。A-23・A-34 に `purchase_year` を足し、A-34 の必須項目と写真の枚数を書いた。A-35・A-36 は売れた出品なら 409 `LISTING_SOLD_OUT`。A-22 の `size_chart` に `size_cm` を足した | 02・03・04 の決定（OPEN-03・04・07、S5、D9・D10・D12）に合わせるため |
+| 2026-12-07 | 1.1 に、トークンと会員の状態ごとの扱い（`get_current_user`・`get_optional_user`）を書いた。A-01 の `nickname` は 1〜50 文字 | back 共通の提案（2-3）。users の nickname の列が 50 文字のため。A-01 の前の人は、既にある 403 `USER_NOT_REGISTERED` を使う |
+| 2026-12-08 | A-21・A-22 の `image_url`（モデルの画像）は `null` のことがあると書いた | 04 で shoe_models.image_url を NULL 可にしたため |
+| 2026-12-08 | 例の表記サイズを EU（42.5）から cm（26.5）に直した | 04 で size_label を全ブランド cm にしたため |
+| 2026-12-08 | A-34（A-35 も同じ）の文字の長さの上限を書いた | back 共通がテーブルを作ったときの列の長さに合わせ、長すぎる入力が 500 にならないようにするため |
+| 2026-12-08 | A-21: ゲスト・足の情報が未登録の人は fit=true でも絞り込まず `fit_applied` で知らせる。「その他」の出品を `other_listings` で別に返す（fit が効いているときは空）。合うサイズの判定の仕方を書いた | Keigo の決定（02 の OPEN-06、03 の OPEN-S1・S2） |

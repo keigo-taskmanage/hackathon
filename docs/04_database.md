@@ -1,7 +1,7 @@
 # 04. データ設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-06 21:47
+> 最終更新: 2026-12-08 08:59
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md)
 
 ## 0. データ設計の基本（用語）
@@ -30,7 +30,8 @@
 | 会員 | foot_profiles | 足の情報（1人1件） | F-03 | S-09 |
 | 会員 | reference_shoes | 普段履いている靴 | F-03 | S-09 |
 | マスタ | brands | ブランド（6つの用途の靴・普段の靴の両方） | — | — |
-| マスタ | shoe_models | 靴のモデル（商品マスタ）。用途を持つ | — | S-03, S-12 |
+| マスタ | shoe_models | 靴のモデル（商品マスタ） | — | S-03, S-12 |
+| マスタ | model_purposes | モデルと用途を結ぶ（1つのモデルに用途が複数あってよい） | F-05 | S-02, S-03 |
 | マスタ | size_charts | サイズ表（表記サイズ ⇔ 足長）。ブランド共通とモデル独自の両方 | F-06, F-07 | S-03 |
 | マスタ | purposes | 用途の選択肢 | F-05 | S-01, S-02 |
 | マスタ | condition_ranks | 状態ランク（A〜D）と定義 | F-05 | S-01, S-13 |
@@ -54,10 +55,11 @@ erDiagram
     brands ||--o{ reference_shoes : ""
     shoe_models ||--o{ size_charts : "独自の表"
     shoe_models ||--o{ listings : "出品される"
-    purposes ||--o{ shoe_models : "分類する"
+    shoe_models ||--o{ model_purposes : "用途を持つ"
+    purposes ||--o{ model_purposes : "分類する"
     condition_ranks ||--o{ listings : "評価する"
 
-    listings ||--|{ listing_images : "1枚以上"
+    listings ||--|{ listing_images : "4〜10枚"
     listings ||--o| orders : "売れたら1件"
     orders ||--o| fit_reports : "到着後に1件"
 ```
@@ -68,9 +70,9 @@ erDiagram
 | 列 | 型 | 説明 |
 |---|---|---|
 | id | 整数 PK | |
-| firebase_uid | 文字列 UNIQUE | Firebase Authentication の会員 ID。ログイン中の人がどの会員かを、これで特定する |
-| email | 文字列 | Firebase 側にもあるが、表示用に写しを持つ |
-| nickname | 文字列 | |
+| firebase_uid | 文字列（128）UNIQUE | Firebase Authentication の会員 ID。ログイン中の人がどの会員かを、これで特定する |
+| email | 文字列（255） | Firebase 側にもあるが、表示用に写しを持つ |
+| nickname | 文字列（50） | 1〜50 文字（05 の A-01） |
 | created_at | 日時 | |
 
 ### foot_profiles（足の情報）
@@ -78,34 +80,42 @@ erDiagram
 |---|---|---|
 | user_id | 整数 PK・FK → users | 1人1件 |
 | foot_length | 小数（cm、小数第1位まで。例: DECIMAL(4,1)） | 足長 |
-| foot_width | 未決 | 入力形式が未決（03 の OPEN-S5） |
+| foot_width | 文字列 | `normal`（普通）／ `wide`（幅広） |
 | updated_at | 日時 | |
 
 ### reference_shoes（普段履いている靴）
 | 列 | 型 | 説明 |
 |---|---|---|
 | id | 整数 PK | |
-| user_id | 整数 FK → users | 1対多にしておけば、1足でも複数でも対応できる（件数は 02 の OPEN-03） |
-| brand_id | 整数 FK → brands | adidas などの大手ブランドだけに対応する（OPEN-D6） |
+| user_id | 整数 FK → users | 今は**1人1足**（画面で1足に限る）。表は1対多のままにして、後で複数にできるようにしておく |
+| brand_id | 整数 FK → brands | adidas・NIKE の2つだけに対応する |
 | size_label | 文字列 | 表記サイズ（タグのとおり） |
-| size_cm | 小数（cm、小数第1位まで。例: DECIMAL(4,1)）・NULL 可 | size_label を cm に直した値。値の決め方は OPEN-D12。サイズ表にないときは NULL |
+| size_cm | 小数（cm、小数第1位まで。例: DECIMAL(4,1)）・NULL 可 | size_label を cm に直した値。size_charts の size_cm をそのまま写す。サイズ表にないときは NULL |
 
 ### brands（ブランド）
 | 列 | 型 | 説明 |
 |---|---|---|
 | id | 整数 PK | |
-| name | 文字列 UNIQUE | 例: ブランドA, adidas |
+| name | 文字列 UNIQUE | 登山: Caravan, mont-bell, Salomon ／ 普段の靴: adidas, NIKE |
 
 ### shoe_models（靴のモデル）
 | 列 | 型 | 説明 |
 |---|---|---|
 | id | 整数 PK | |
 | brand_id | 整数 FK → brands | |
-| purpose_id | 整数 FK → purposes | **用途はモデルに持たせる** |
 | name | 文字列 | 例: 登山靴モデルA |
 | model_code | 文字列 | 型番（例: ABC-123）。タグの読み取り（F-20）の照合に使う |
 | is_wide | 真偽 | ワイド版かどうか |
-| image_url | 文字列 | メーカーの公式画像 |
+| image_url | 文字列・NULL 可 | メーカーの公式画像。最初の1周は集めていないので NULL（画面は仮の画像を出す）。発表前に集め直す |
+
+### model_purposes（モデルと用途を結ぶ）
+| 列 | 型 | 説明 |
+|---|---|---|
+| model_id | 整数 PK・FK → shoe_models | |
+| purpose_id | 整数 PK・FK → purposes | 2つの列の組み合わせで主キー（同じ組を2回入れない） |
+
+- 例: 登山にもキャンプにも使えるモデルは、(10, 2) と (10, 6) の2行
+- shoe_models にあった purpose_id の列は、この表に置き換える
 
 ### size_charts（サイズ表 ＝ ブランド別・モデル別の補正表）
 | 列 | 型 | 説明 |
@@ -116,6 +126,7 @@ erDiagram
 | size_label | 文字列 | 表記サイズ（タグのとおり） |
 | foot_length_min | 小数（cm、小数第1位まで。例: DECIMAL(4,1)） | 例: 26.5 |
 | foot_length_max | 小数（cm、小数第1位まで。例: DECIMAL(4,1)） | 例: 26.8 |
+| size_cm | 小数（cm、小数第1位まで。例: DECIMAL(4,1)） | **メーカーのサイズ表に書かれている cm の数字をそのまま入れる**。listings・reference_shoes の size_cm はここから写す |
 
 - 「サイズに合う」の判定（F-06）は、**モデル独自の表があればそれを使い、なければブランド共通の表を使う**
 - 普段の靴（adidas など）の表もここに入れる
@@ -139,16 +150,17 @@ erDiagram
 | id | 整数 PK | |
 | seller_id | 整数 FK → users | |
 | model_id | 整数 FK → shoe_models・NULL 可 | 「その他」の出品は NULL |
-| other_brand_name | 文字列・NULL 可 | 「その他」のときだけ入れる |
-| other_model_name | 文字列・NULL 可 | 「その他」のときだけ入れる |
-| other_purpose_id | 整数 FK → purposes・NULL 可 | 「その他」のときだけ入れる（OPEN-D9） |
-| size_label | 文字列 | 表記サイズ。**タグのとおり**に保存する（例: "42.5"） |
-| size_cm | 小数（cm、小数第1位まで。例: DECIMAL(4,1)）・NULL 可 | 出品時にサイズ表から計算して入れる。「その他」の出品は NULL。値の決め方は OPEN-D12 |
-| condition_rank | 文字列 FK → condition_ranks | |
+| other_brand_name | 文字列（100）・NULL 可 | 「その他」のときだけ入れる |
+| other_model_name | 文字列（200）・NULL 可 | 「その他」のときだけ入れる |
+| other_purpose_id | 整数 FK → purposes・NULL 可 | 「その他」のときだけ入れる。用途は1つ選ぶ |
+| size_label | 文字列 | 表記サイズ。size_charts の size_label から選ぶ（cm の数字。例: "26.5"） |
+| size_cm | 小数（cm、小数第1位まで。例: DECIMAL(4,1)）・NULL 可 | 出品時にサイズ表の size_cm を写して入れる。「その他」の出品は NULL |
+| condition_rank | 文字列 FK → condition_ranks | 写真から AI が採点する（02b）。最初の1周は売り手が選ぶ |
 | price | 整数 | 出品価格（円）。編集で変わる |
+| purchase_year | 整数 | 購入年度。売り手がその靴を買った年（西暦。例: 2023）。必須 |
 | predicted_price | 整数・NULL 可 | 出品時に表示した予測価格 |
-| description | 文字列・NULL 可 | 任意 |
-| status | 文字列 | on_sale（出品中）／ sold（売れた）／ deleted（削除） |
+| description | 長い文字列（Text）・NULL 可 | 任意。長さの上限なし |
+| status | 文字列 | on_sale（出品中）／ sold（売れた）／ deleted（削除）。**sold になった出品は編集・削除できない** |
 | created_at / updated_at | 日時 | created_at が出品を始めた日時 |
 
 ### listing_images（出品の写真）
@@ -157,7 +169,7 @@ erDiagram
 | id | 整数 PK | |
 | listing_id | 整数 FK → listings | |
 | url | 文字列 | Cloud Storage などの URL |
-| kind | 文字列 | normal（通常）／ size_tag（サイズタグ） |
+| kind | 文字列 | normal（通常）／ size_tag（サイズタグ）。1つの出品に size_tag が1枚、normal が3〜9枚（全部で10枚まで） |
 | sort_order | 整数 | 表示の順番 |
 
 ### orders（購入と取引）
@@ -178,11 +190,13 @@ erDiagram
 | length_fit | 文字列 | 選択肢は未決（02 の OPEN-09） |
 | width_fit | 文字列 | 同上 |
 | foot_length_at_report | 小数（cm、小数第1位まで。例: DECIMAL(4,1)） | **報告した時点の足長を写しておく**（後で足の情報を変更しても、報告時の値が残る） |
-| foot_width_at_report | 未決 | 同上 |
+| foot_width_at_report | 文字列 | 報告時の足幅を写しておく（`normal` ／ `wide`） |
 | created_at | 日時 | |
 
 ### price_evaluations（ビュー：価格の評価）
 新しくテーブルを作るのではなく、既存のテーブルから計算する**ビュー**にする。
+
+- **作るのは後**: 予測価格（A-33）ができて、価格の評価を集計するときに back 共通が作る。back 2.3 などの API からは使わない（評価・発表用のため）
 
 | 列 | 元のデータ | 説明 |
 |---|---|---|
@@ -208,7 +222,44 @@ erDiagram
 | condition_ranks | A〜D（sort_order 1〜4）。description は OPEN-02 が決まるまで仮に「未決」。決まったら手順ファイルを1つ足して書き換える |
 
 - 本番の Cloud SQL に残っている練習用の `chats` テーブルは、最初の手順ファイルで消す
-- brands・shoe_models・size_charts は OPEN-D11（登山のブランド）、出品の初期データは OPEN-D8 が決まってから別に考える
+- brands・shoe_models・model_purposes・size_charts: 登山は Caravan・mont-bell・Salomon、普段の靴は adidas・NIKE のサイズ表を入れる。中身（モデルの一覧とサイズ表）を集めてから、手順ファイルで入れる
+- 出品の初期データは OPEN-D8 が決まってから別に考える
+
+### 集めるデータの形（08 の 4-0a）
+モデルとサイズ表は、次の2つの CSV で集める（Keigo が Gemini に集めさせる）。
+
+- 文字コードは UTF-8、区切りはカンマ、1行目は列名
+- 置き場所: `hackathon-backend/migrations/data/`（back 共通が、ここを読んで初期データの手順ファイルを作る）
+- **`source_url` は必ず入れる**。Gemini の値を公式ページと見比べて確かめるため
+
+**models.csv（→ brands・shoe_models・model_purposes）**
+| 列 | 必須 | 例 | 説明 |
+|---|---|---|---|
+| brand | 必須 | Caravan | Caravan / mont-bell / Salomon / adidas / NIKE のどれか（書き方をそろえる） |
+| model_name | 必須 | 登山靴モデルA | |
+| model_code | 必須 | ABC-123 | 型番。同じブランドの中で重ならない |
+| purposes | 必須 | 登山;キャンプ | purposes の name と同じ書き方。複数は `;` で区切る |
+| is_wide | 必須 | false | `true` / `false` |
+| image_url | 任意 | https://… | メーカーの公式画像。最初の1周は空欄でよい |
+| source_url | 必須 | https://… | 情報を取ったページ |
+
+**size_charts.csv（→ size_charts）**
+| 列 | 必須 | 例 | 説明 |
+|---|---|---|---|
+| brand | 必須 | Salomon | models.csv と同じ書き方 |
+| model_code | 任意 | （空欄） | 空欄ならブランド共通の表。値があればそのモデル独自の表 |
+| size_label | 必須 | 26.5 | **cm の数字で、小数第1位まで**（例: `26.0`。`cm` は付けない）。Salomon も EU ではなく cm |
+| size_cm | 必須 | 26.5 | サイズ表に書かれている cm の数字そのまま（Salomon は「注文サイズ」） |
+| foot_length | 任意 | 26.0 | サイズ表に足長（例: Salomon の「足長実寸」）が書かれているときだけ。空欄なら size_cm を足長とみなす |
+| source_url | 必須 | https://… | |
+
+- **foot_length_min・max は CSV に書かず、back 共通が手順ファイルの中で計算する**（下の決まり）
+  - 各行の足長 = `foot_length`（空欄なら `size_cm`。日本の靴の cm は足長を表す決まりのため）
+  - foot_length_min = その行の足長
+  - foot_length_max = 同じ表（同じ brand・model_code）で1つ上のサイズの足長 − 0.1。いちばん大きいサイズは 足長 + 0.4
+  - 例: Salomon 26.5（足長 26.0）→ 26.0〜26.4 ／ mont-bell 29.0（次は 30.0）→ 29.0〜29.9
+- Caravan・mont-bell は1つの商品のページから取った表だが、**ブランド共通の表（model_code は空欄）として使う**（最初の1周）
+- adidas・NIKE は普段の靴なので、models.csv には入れず、size_charts.csv（ブランド共通）だけでよい
 
 ## 4. 設計のポイント
 
@@ -221,12 +272,7 @@ erDiagram
 
 | # | 内容 | 質問 |
 |---|---|---|
-| OPEN-D6 | 普段の靴として対応するブランド | adidas のほかに、どのブランドに対応しますか？（例: NIKE, New Balance, ASICS） |
-| OPEN-D11 | 登山で最初に対応する靴のブランド | 登山の1周のために、どのブランドのモデルとサイズ表を用意しますか？（2〜3ブランドを提案） |
-| OPEN-D12 | size_cm の値の決め方 | サイズ表は足長の範囲（例: 42.5 = 26.5〜26.8cm）なので、size_cm に1つの値を入れるには決まりが要ります。提案: メーカーのサイズ表に書かれている cm の値をそのまま使う（size_charts に size_cm の列を足す）。書かれていない場合は範囲の下限を使う。どうしますか？ |
 | OPEN-D8 | 初期データ | MerRec などのデータから出品の初期データを入れる。**後回し** |
-| OPEN-D9 | 「その他」の出品の用途 | 用途をモデルに持たせたため、モデルのない「その他」の出品には用途がありません。「その他」のときだけ、出品時に用途を選んでもらう形でよいですか？ |
-| OPEN-D10 | 1つのモデルに複数の用途 | 例えば「登山にもキャンプにも使える」モデルのように、1つのモデルに用途が複数あることはありますか？（ある場合は、モデルと用途を結ぶテーブルが別に必要） |
 
 ## 6. 決定ログ
 
@@ -249,3 +295,13 @@ erDiagram
 | 2026-12-05 | size_cm の値の決め方を OPEN-D12 として残す | サイズ表は範囲なので、1つの値に決める決まりが別に必要なため |
 | 2026-12-06 | purposes と condition_ranks の初期データを、テーブルを作る手順ファイルで入れる。purposes の id は 1〜6 に固定 | 手元と本番で同じ値にし、05 の例（`purpose_id: 2` = 登山）と合わせるため（back 共通の提案） |
 | 2026-12-06 | 練習用の `chats` テーブルを、最初の手順ファイルで消す | Keigo の決定。使っておらず、今後も使わないため |
+| 2026-12-07 | 登山で最初に対応するブランドは Caravan・mont-bell・Salomon（OPEN-D11）。普段の靴は adidas・NIKE（OPEN-D6） | Keigo の決定 |
+| 2026-12-07 | size_cm はメーカーのサイズ表に書かれている cm の数字をそのまま使う。size_charts に size_cm の列を足す（OPEN-D12） | Keigo の決定 |
+| 2026-12-07 | 1つのモデルに複数の用途を持たせる。shoe_models の purpose_id をやめ、model_purposes で結ぶ（OPEN-D10）。「その他」は出品時に用途を1つ選ぶ（OPEN-D9） | Keigo の決定 |
+| 2026-12-07 | foot_width は `normal`／`wide`（03 の OPEN-S5）。普段の靴は1人1足。listings に purchase_year を足した。写真は size_tag 1枚＋normal 3〜9枚。sold の出品は編集・削除できない | Keigo の決定（02 の OPEN-03・04・07） |
+| 2026-12-07 | モデルとサイズ表を集める形（models.csv・size_charts.csv）と置き場所を決めた | Gemini の結果を、そのまま初期データの手順ファイルにできるようにするため |
+| 2026-12-07 | users の列の長さを書いた（firebase_uid 128・email 255・nickname 50） | back 共通が users を作ったときの値に合わせるため（2-3） |
+| 2026-12-08 | size_charts.csv: size_label は全ブランド cm の数字にする。足長は foot_length の1列にし、min・max は back 共通が計算する（次のサイズの足長 − 0.1）。Caravan・mont-bell の表はブランド共通として使う | Keigo の決定。メーカーによって足長の範囲がない・1つの値しかないため、3社を同じ計算でそろえる |
+| 2026-12-08 | shoe_models.image_url を NULL 可にした（models.csv でも任意） | Keigo の決定。Gemini で画像の URL が集まらなかったため、最初の1周は画像なしで進め、発表前に集め直す |
+| 2026-12-08 | listings.size_label の例を cm（26.5）に直した | size_label を全ブランド cm にしたため |
+| 2026-12-08 | listings の列の長さを書いた（other_brand_name 100・other_model_name 200・description は Text）。price_evaluations のビューは、価格の評価を集計するときに back 共通が作る | back 共通が 4-0b で作った長さに合わせるため。ビューは API から使わず、今は元になるデータもないため |
