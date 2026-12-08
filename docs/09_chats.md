@@ -1,7 +1,7 @@
 # 09. チャットの役割と進捗
 
 > ステータス: 運用中
-> 最終更新: 2026-12-08 22:52
+> 最終更新: 2026-12-08 23:33
 > 関連: [08_progress.md](08_progress.md)、ルールの正は `CLAUDE.md`
 
 チャットごとに「何の担当か」「どこで作業するか」「どこまで進んだか」「次に何をするか」を1枚にまとめたもの。
@@ -36,7 +36,7 @@
 | front S-09 足の情報 | `/mypage/foot-profile`（A-03〜A-07, A-11） | `/home/keigo/hackathon-S09`（`front-S09`） | 本番に出た | S-09（PR #36） | 本番の A-03〜A-07 とつないで確かめる |
 | front S-02 検索結果 | `SearchPage.tsx`（A-21） | `/home/keigo/hackathon-S02`（`front-S02`） | 本番に出た | S-02（PR #49） | 2026-12-08 に開始。OPEN-06・S1・S2 は決めた（03 の S-02、05 の A-21） |
 | front S-03 モデル詳細 | `ModelDetailPage.tsx`（A-22） | `/home/keigo/hackathon-S03`（`front-S03`） | 本番に出た | S-03（PR #50） | 2026-12-08 に開始 |
-| front S-04 出品詳細 | `ListingDetailPage.tsx`（A-23） | ― | 未開始 | ― | |
+| front S-04 出品詳細 | `ListingDetailPage.tsx`（A-23） | `/home/keigo/hackathon-S04`（`front-S04`） | 作業中 | ― | 2026-12-08 に開始 |
 | front S-05/06 購入 | `PurchasePage.tsx`（A-41） | ― | 未開始 | ― | 未ログインなら S-08 へ（03 の 2.3 の `state.from`） |
 | front S-10 マイページ | `MyPage.tsx`（A-02, A-51, A-52） | ― | 未開始 | ― | |
 | front S-11 取引画面 | （A-42〜A-45） | ― | 未開始 | ― | 先に OPEN-09（フィット報告）を決める |
@@ -74,3 +74,4 @@ back のチャットは、どれも `/home/keigo/hackathon`（ブランチ `hack
 | 2026-12-08 | back 2.3 を始めた | S-02・S-03 を本番で確かめるため |
 | 2026-12-08 | S-02・S-03・back 2.3 が本番に出た | 出品がないので中身のある状態は未確認 |
 | 2026-12-08 | 出品の4チャット（back 2.4・S-12・S-13・S-14/15）を始めた | 並行して進めるため |
+| 2026-12-08 | front S-04 を始めた | A-23 が本番にあるため、出品と並行して進める |
