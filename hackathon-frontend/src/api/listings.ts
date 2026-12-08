@@ -4,7 +4,7 @@
 // エラーの処理はここには書かない。失敗したときは apiFetch が ApiError を投げるので、
 // 呼んだ画面のほうで受け止める
 import { apiFetch } from "./client";
-import { ConditionRank } from "./search";
+import { ConditionRank, ListingDetailResponse } from "./search";
 
 // ---- S-12 出品：モデル選択 ----
 
@@ -76,4 +76,24 @@ export function createListing(req: ListingCreateRequest) {
     method: "POST",
     body: JSON.stringify(req),
   });
+}
+
+// ---- S-14/15 出品完了・編集 ----
+
+// A-35 で送る値。A-34 と同じ項目から predicted_price を除いたもの（出品時の予測価格を残すため）
+// 一部だけでなく、全項目を送る（docs/05 A-35）
+export type ListingUpdateRequest = Omit<ListingCreateRequest, "predicted_price">;
+
+// A-35 出品を編集する（出品中 on_sale のときだけ。売れた出品は 409 LISTING_SOLD_OUT、他人の出品は 403 FORBIDDEN）
+// 返る値は ListingDetailResponse（A-23 と同じ形）
+export function updateListing(listingId: number, req: ListingUpdateRequest) {
+  return apiFetch<ListingDetailResponse>(`/listings/${listingId}`, {
+    method: "PUT",
+    body: JSON.stringify(req),
+  });
+}
+
+// A-36 出品を削除する（status を deleted にする）。成功は 204 で、返る値はない
+export function deleteListing(listingId: number) {
+  return apiFetch<void>(`/listings/${listingId}`, { method: "DELETE" });
 }

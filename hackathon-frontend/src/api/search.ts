@@ -119,3 +119,42 @@ export type ModelDetailResponse = {
 export function getModel(modelId: number) {
   return apiFetch<ModelDetailResponse>(`/models/${modelId}`);
 }
+
+// ---- A-23 出品詳細 ----
+
+// 出品の状態（docs/05 1.6）。削除した出品も 404 にならず deleted で返る（docs/05 A-23）
+export type ListingStatus = "on_sale" | "sold" | "deleted";
+
+// 出品の写真の1枚分。kind が size_tag ならサイズタグの写真（docs/05 1.6）
+export type ListingImage = {
+  url: string;
+  kind: "normal" | "size_tag";
+};
+
+// A-23 の返事
+// 「その他」の出品（モデルなし）は model_id・size_cm・foot_length_min・foot_length_max・is_my_fit が null
+export type ListingDetailResponse = {
+  listing_id: number;
+  model_id: number | null;
+  brand_name: string;
+  model_name: string;
+  purpose_names: string[];
+  size_label: string; // 表記サイズ（例: "26.5"）
+  size_cm: number | null;
+  foot_length_min: number | null; // この足長（cm）から
+  foot_length_max: number | null; // この足長（cm）までの人に合う
+  is_my_fit: boolean | null; // ゲスト・足の情報が未登録・「その他」の出品では null
+  condition_rank: ConditionRank;
+  price: number; // 円
+  purchase_year: number; // 買った年（西暦）
+  description: string | null;
+  status: ListingStatus;
+  seller_nickname: string;
+  is_mine: boolean; // 自分の出品なら true（ゲストは false）
+  images: ListingImage[];
+};
+
+// A-23 出品詳細。ログインは任意（ログイン中なら apiFetch がトークンを付け、is_my_fit・is_mine が返る）
+export function getListing(listingId: number) {
+  return apiFetch<ListingDetailResponse>(`/listings/${listingId}`);
+}
