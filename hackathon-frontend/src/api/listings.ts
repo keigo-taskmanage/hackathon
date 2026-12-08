@@ -4,6 +4,7 @@
 // エラーの処理はここには書かない。失敗したときは apiFetch が ApiError を投げるので、
 // 呼んだ画面のほうで受け止める
 import { apiFetch } from "./client";
+import { ConditionRank } from "./search";
 
 // ---- S-12 出品：モデル選択 ----
 
@@ -22,4 +23,57 @@ export function uploadImage(file: File) {
   const form = new FormData();
   form.append("file", file);
   return apiFetch<ImageUploadResponse>("/images", { method: "POST", body: form });
+}
+
+// ---- S-13 出品：詳細入力 ----
+
+// A-33 で送る値。「その他」の出品は model_id を null にする（基準の価格は 10000 円になる）
+export type PricePredictionRequest = {
+  model_id: number | null;
+  size_label: string;
+  condition_rank: ConditionRank;
+};
+
+// A-33 の返事（円）
+export type PricePredictionResponse = {
+  predicted_price: number;
+};
+
+// A-33 予測価格を返してもらう
+export function predictPrice(req: PricePredictionRequest) {
+  return apiFetch<PricePredictionResponse>("/listings/price-prediction", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
+}
+
+// A-34 で送る値。項目名は JSON のまま snake_case（docs/05 1.5）
+// モデルを選んだとき: model_id に値、other_〇〇 は null
+// 「その他」のとき:   model_id は null、other_〇〇 の3つに値
+export type ListingCreateRequest = {
+  model_id: number | null;
+  other_brand_name: string | null;
+  other_model_name: string | null;
+  other_purpose_id: number | null;
+  size_label: string;
+  condition_rank: ConditionRank;
+  price: number; // 円
+  predicted_price: number | null; // 画面に出した予測価格（取れなかったときは null）
+  purchase_year: number; // 西暦の年（例: 2023）
+  description: string | null;
+  image_urls: string[]; // サイズタグ以外の写真。3〜9枚
+  size_tag_image_url: string;
+};
+
+// A-34 の返事（201）
+export type ListingCreateResponse = {
+  listing_id: number;
+};
+
+// A-34 出品する
+export function createListing(req: ListingCreateRequest) {
+  return apiFetch<ListingCreateResponse>("/listings", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
 }
