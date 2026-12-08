@@ -4,7 +4,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.models import Brand, ConditionRank, Purpose, ShoeModel
+from api.models import Brand, ConditionRank, ModelPurpose, Purpose, ShoeModel
 
 
 async def find_brands(db: AsyncSession) -> list[Brand]:
@@ -27,6 +27,27 @@ async def find_models_by_brand(db: AsyncSession, brand_id: int) -> list[ShoeMode
         .order_by(ShoeModel.name, ShoeModel.id)
     )
     return list(result.scalars().all())
+
+
+async def find_purpose_ids_by_models(
+    db: AsyncSession, model_ids: list[int]
+) -> dict[int, list[int]]:
+    """モデルごとの用途の ID を、model_purposes からまとめて取る
+
+    返す形: {モデルの ID: [用途の ID, ...]}（用途の ID は小さい順）。例: {1: [2, 6], 3: [2]}
+    モデル1つずつに DB へ聞くと、モデルの数だけ往復が増えるので、1回でまとめて取る
+    """
+    if not model_ids:
+        return {}
+    result = await db.execute(
+        select(ModelPurpose.model_id, ModelPurpose.purpose_id)
+        .where(ModelPurpose.model_id.in_(model_ids))
+        .order_by(ModelPurpose.model_id, ModelPurpose.purpose_id)
+    )
+    purpose_ids: dict[int, list[int]] = {}
+    for model_id, purpose_id in result.all():
+        purpose_ids.setdefault(model_id, []).append(purpose_id)
+    return purpose_ids
 
 
 async def find_purposes(db: AsyncSession) -> list[Purpose]:

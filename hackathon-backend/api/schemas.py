@@ -2,6 +2,8 @@
 # 送る値は 〇〇Request、返す値は 〇〇Response、一覧の1件分は 〇〇Item（docs/05 1.5）
 # フロントの TypeScript の型と同じ名前にする
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -27,6 +29,45 @@ class UserResponse(BaseModel):
     nickname: str
 
 
+# 足の幅は normal（普通）／ wide（幅広）だけ（docs/05 1.6）。ほかの値は 400 VALIDATION_ERROR
+FootWidth = Literal["normal", "wide"]
+
+
+class FootProfileRequest(BaseModel):
+    """A-04 足の情報で送る値。両方とも必須（docs/05 3章）"""
+
+    # cm。0 より大きく、DB の列（小数第1位まで・4桁）に入る値だけ受け付ける
+    foot_length: float = Field(gt=0, lt=1000)
+    foot_width: FootWidth
+
+
+class FootProfileResponse(BaseModel):
+    """A-03, A-04 で返す値。未登録なら両方 null（docs/05 3章）"""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    foot_length: float | None
+    foot_width: FootWidth | None
+
+
+class ReferenceShoeCreateRequest(BaseModel):
+    """A-06 普段の靴の追加で送る値"""
+
+    brand_id: int
+    size_label: str = Field(min_length=1, max_length=20)  # 表記サイズ（タグのとおり。例: "27.0"）
+
+
+class ReferenceShoeResponse(BaseModel):
+    """A-05（配列の1件分）, A-06 で返す値"""
+
+    model_config = ConfigDict(from_attributes=True, validate_by_name=True)
+
+    reference_shoe_id: int = Field(validation_alias="id")  # DB の列名は id
+    brand_id: int
+    brand_name: str  # brands.name（services で付ける）
+    size_label: str
+
+
 # =====================================================================
 # 2.2 マスタ（A-11〜A-14）… back 2.2 マスタ が担当
 # =====================================================================
@@ -47,14 +88,18 @@ class BrandResponse(BaseModel):
 
 
 class BrandModelResponse(BaseModel):
-    """A-12 ブランドのモデルの一覧の1件分"""
+    """A-12 ブランドのモデルの一覧の1件分
 
-    model_config = ConfigDict(from_attributes=True, validate_by_name=True)
+    purpose_ids は shoe_models の列ではなく、model_purposes から作る（services で付ける）。
+    そのため DB の行からそのままは作れず、routers で名前を指定して作る
+    """
+
+    model_config = ConfigDict(validate_by_name=True)
 
     model_id: int = Field(validation_alias="id")
     name: str
     model_code: str
-    purpose_id: int  # DB の列名も purpose_id なので、alias は要らない
+    purpose_ids: list[int]  # 用途の ID（小さい順）。1つのモデルに複数あってよい（docs/04 model_purposes）
 
 
 class PurposeResponse(BaseModel):
