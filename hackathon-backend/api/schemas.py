@@ -332,3 +332,65 @@ class ListingCreateResponse(BaseModel):
 
 class ListingUpdateRequest(_ListingFields):
     """A-35 出品を編集するで送る値。A-34 から predicted_price を除いたもの。全項目を送る"""
+
+
+# =====================================================================
+# 2.5 購入・取引（A-41〜A-45）… back 2.5 購入・取引 が担当
+# =====================================================================
+# どの型も、services が集めた値から名前を指定して作る
+
+from datetime import datetime  # noqa: E402（ファイルの先頭は共通の場所なので、2.5 で使う分はここで読み込む）
+
+from pydantic import PlainSerializer  # noqa: E402
+
+# 日時は ISO 8601 の UTC の文字列（docs/05 1.6。例: "2026-12-02T09:30:00Z"）。
+# DB の日時はタイムゾーンを持たない UTC の値なので、末尾に Z を付けて返す
+UtcDatetime = Annotated[
+    datetime, PlainSerializer(lambda value: value.strftime("%Y-%m-%dT%H:%M:%SZ"), return_type=str)
+]
+
+# 取引の status（docs/05 1.6）
+OrderStatus = Literal["purchased", "shipped", "delivered"]
+
+# フィット報告の長さ・幅は5段階（docs/05 1.6）。ほかの値は 400 VALIDATION_ERROR
+FitValue = Literal["too_small", "slightly_small", "just", "slightly_large", "too_large"]
+
+
+class PurchaseResponse(BaseModel):
+    """A-41 購入するで返す値"""
+
+    order_id: int
+    status: OrderStatus
+
+
+class FitReportCreateRequest(BaseModel):
+    """A-45 フィット報告で送る値。両方とも必須（足の寸法はバックが foot_profiles から写す）"""
+
+    length_fit: FitValue
+    width_fit: FitValue
+
+
+class FitReportResponse(BaseModel):
+    """A-45 フィット報告で返す値。A-42〜A-44 の fit_report にも入る"""
+
+    length_fit: FitValue
+    width_fit: FitValue
+
+
+class OrderDetailResponse(BaseModel):
+    """A-42〜A-44 で返す値（docs/05 3章 A-42〜A-44）"""
+
+    order_id: int
+    listing_id: int
+    my_role: Literal["buyer", "seller"]
+    status: OrderStatus
+    brand_name: str
+    model_name: str
+    size_label: str
+    condition_rank: ConditionRankValue
+    price: int  # 売れた価格（orders.price）
+    thumbnail_url: str | None
+    purchased_at: UtcDatetime
+    shipped_at: UtcDatetime | None
+    delivered_at: UtcDatetime | None
+    fit_report: FitReportResponse | None  # 報告していなければ null
