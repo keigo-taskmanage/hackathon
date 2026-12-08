@@ -1,0 +1,21 @@
+brand,model_name,model_code,purposes,is_wide,image_url,source_url
+Caravan,C1_02S,0010106,登山;キャンプ,false,,https://www.caravan-web.com/c/brand/caravan/0010106
+Caravan,C1_DL MID,0010122,登山;キャンプ,false,,https://www.caravan-web.com/c/brand/caravan/0010122
+Caravan,C4_03,0010403,登山,false,,https://www.caravan-web.com/c/brand/caravan/0010403
+Caravan,GK_ALT MID,0011901,登山;キャンプ,false,,https://www.caravan-web.com/c/brand/grandking/0011901
+Caravan,GK_ALT HI,0011900,登山,false,,https://www.caravan-web.com/c/brand/grandking/0011900
+Caravan,GK8X_FFF,0011897,登山,false,,https://www.caravan-web.com/c/brand/grandking/0011897
+mont-bell,アルパインクルーザー 1000 Women's,1129721,登山,false,,https://webshop.montbell.jp/goods/disp.php?product_id=1129721
+mont-bell,アルパインクルーザー800 Men's,1129741,登山,false,,https://webshop.montbell.jp/goods/disp.php?product_id=1129741
+mont-bell,アルパインクルーザー800 ワイド Men's,1129743,登山,true,,https://webshop.montbell.jp/goods/disp.php?product_id=1129743
+mont-bell,マウンテンクルーザー600 Men's,1129748,登山,false,,https://webshop.montbell.jp/goods/disp.php?product_id=1129748
+mont-bell,マウンテンクルーザー400 Men's,1129758,登山,false,,https://webshop.montbell.jp/goods/disp.php?product_id=1129758
+mont-bell,マウンテンクルーザー400 ワイド Men's,1129760,登山,true,,https://webshop.montbell.jp/goods/disp.php?product_id=1129760
+mont-bell,トレールウォーカー Men's,1129771,登山;キャンプ,false,,https://webshop.montbell.jp/goods/disp.php?product_id=1129771
+mont-bell,トレールウォーカー ワイド Men's,1129773,登山;キャンプ,true,,https://webshop.montbell.jp/goods/disp.php?product_id=1129773
+Salomon,X ULTRA 5 MID GORE-TEX,L477543,登山,false,,https://salomon.jp/products/x-ultra-5-mid-gore-tex-l477543
+Salomon,X ULTRA 5 WIDE GORE-TEX,L477274,登山;キャンプ,true,,https://salomon.jp/products/x-ultra-5-wide-gore-tex-l477274
+Salomon,SPEEDCROSS 6,L417379,登山,false,,https://salomon.jp/products/speedcross-6-l417379
+Salomon,SPEEDCROSS 6 GORE-TEX,L417386,登山,false,,https://salomon.jp/products/speedcross-6-gore-tex-l417386
+Salomon,SUPERCROSS 4 GORE-TEX,L417316,登山,false,,https://salomon.jp/products/supercross-4-gore-tex-l417316
+Salomon,GENESIS,L492265,登山,false,,https://salomon.jp/products/genesis-l492265
