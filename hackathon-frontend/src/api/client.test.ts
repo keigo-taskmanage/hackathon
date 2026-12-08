@@ -7,13 +7,19 @@ const API_URL = "http://api.test";
 // client.ts は読み込んだときに REACT_APP_API_URL を読むので、
 // 環境変数を決めてから、テストごとに読み込み直す。null なら環境変数がない状態にする
 // （undefined を渡すと「引数なし」と同じ扱いになり、初期値が使われてしまうので null を使う）
-function loadClient(apiUrl: string | null = API_URL): typeof Client {
+// token は「ログインしている人の ID トークン」の偽物。null ならログインしていない
+function loadClient(
+  apiUrl: string | null = API_URL,
+  token: string | null = null
+): typeof Client {
   jest.resetModules();
   if (apiUrl === null) {
     delete process.env.REACT_APP_API_URL;
   } else {
     process.env.REACT_APP_API_URL = apiUrl;
   }
+  // 本物の Firebase は使わず、決まったトークンを返す偽物にする
+  jest.doMock("./firebase", () => ({ getIdToken: jest.fn().mockResolvedValue(token) }));
   return require("./client");
 }
 
@@ -138,4 +144,24 @@ test("REACT_APP_API_URL がないときは、送らずに NETWORK_ERROR", async 
 
   expect(e).toMatchObject({ status: 0, code: "NETWORK_ERROR" });
   expect(fake).not.toHaveBeenCalled();
+});
+
+test("ログインしていれば Authorization: Bearer <ID トークン> を付ける", async () => {
+  const { apiFetch } = loadClient(API_URL, "token-abc");
+  const fake = mockFetch(jsonResponse(200, {}));
+
+  await apiFetch("/me");
+
+  const sent: RequestInit = fake.mock.calls[0][1];
+  expect(new Headers(sent.headers).get("Authorization")).toBe("Bearer token-abc");
+});
+
+test("ログインしていなければ Authorization を付けない", async () => {
+  const { apiFetch } = loadClient(API_URL, null);
+  const fake = mockFetch(jsonResponse(200, []));
+
+  await apiFetch("/purposes");
+
+  const sent: RequestInit = fake.mock.calls[0][1];
+  expect(new Headers(sent.headers).has("Authorization")).toBe(false);
 });

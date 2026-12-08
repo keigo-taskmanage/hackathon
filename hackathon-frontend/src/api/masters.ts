@@ -16,3 +16,15 @@ export type PurposeResponse = {
 export function getPurposes() {
   return apiFetch<PurposeResponse[]>("/purposes");
 }
+
+// A-11 の1件分
+export type BrandResponse = {
+  brand_id: number;
+  name: string;
+};
+
+// A-11 ブランドの一覧（S-09 の普段の靴、S-12 のモデル選びで使う）
+// 登山のブランドも含めて全部返るので、使う画面で絞る
+export function getBrands() {
+  return apiFetch<BrandResponse[]>("/brands");
+}
