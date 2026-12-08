@@ -1,5 +1,6 @@
-# 2.4 出品（A-33〜A-36）の処理の中身（docs/06 3章の services）
+# 2.4 出品（A-31・A-33〜A-36）の処理の中身（docs/06 3章の services）
 # アプリのルールはここに書く:
+# - 写真は JPEG・PNG で 10MB まで
 # - 予測価格は仮の計算（同じモデルの価格の中央値 × 状態の係数。docs/05 3章 A-33）
 # - モデルがあるときは、表記サイズがそのモデルのサイズ表にあること。size_cm はサイズ表から写す
 # - 「その他」のときは other_brand_name・other_model_name・other_purpose_id が必須
@@ -9,6 +10,7 @@ import math
 import statistics
 from datetime import datetime, timedelta, timezone
 
+from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.errors import AppError
@@ -22,6 +24,34 @@ from api.schemas import (
     PricePredictionRequest,
 )
 from api.services import search as search_service
+
+# ===== A-31 画像のアップロード =====
+
+# 1枚の大きさの上限（docs/05 3章 A-31: 10MB）
+MAX_IMAGE_BYTES = 10 * 1024 * 1024
+# 送れる画像の種類。ファイルの先頭の決まった数バイト（マジックナンバー）で見分ける
+# （ファイル名や Content-Type は送る側が自由に書けるので、中身で確かめる）
+IMAGE_TYPES = [
+    # (先頭のバイト, Content-Type, 拡張子)
+    (b"\xff\xd8\xff", "image/jpeg", "jpg"),
+    (b"\x89PNG\r\n\x1a\n", "image/png", "png"),
+]
+
+
+async def upload_image(file: UploadFile) -> str:
+    """写真を確かめて Cloud Storage に保存し、URL を返す。JPEG・PNG、10MB まで（それ以外は 400）"""
+    # 上限より1バイトだけ多く読む。読めてしまったら大きすぎる
+    data = await file.read(MAX_IMAGE_BYTES + 1)
+    if len(data) > MAX_IMAGE_BYTES:
+        raise AppError(400, "VALIDATION_ERROR", "入力が正しくありません（body.file）：10MB までです")
+    image_type = next(((ct, ext) for magic, ct, ext in IMAGE_TYPES if data.startswith(magic)), None)
+    if image_type is None:
+        raise AppError(
+            400, "VALIDATION_ERROR", "入力が正しくありません（body.file）：JPEG か PNG にしてください"
+        )
+    content_type, extension = image_type
+    return await listings_repository.save_image(data, content_type, extension)
+
 
 # ===== A-33 予測価格（最初の1周の仮の計算。機械学習のモデルができたら入れ替える） =====
 

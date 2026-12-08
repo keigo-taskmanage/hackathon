@@ -1,7 +1,12 @@
-# 2.4 出品（A-33〜A-36）の DB の読み書き（docs/06 3章の repositories）
-# ここでは DB の行を読み書きするだけ。アプリのルール（自分の出品か・売れていないか など）は services に書く
-# 保存の確定（commit）は services で行う
+# 2.4 出品（A-31・A-33〜A-36）の DB と Cloud Storage の読み書き（docs/06 3章の repositories）
+# ここでは読み書きするだけ。アプリのルール（自分の出品か・売れていないか など）は services に書く
+# DB の保存の確定（commit）は services で行う
 
+import asyncio
+import os
+import uuid
+
+from google.cloud import storage
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -71,3 +76,41 @@ async def replace_images(
     )
     db.add_all(images)
     await db.flush()
+
+
+# ===== 写真の保存（Cloud Storage。docs/06 4章） =====
+# バケットは手元と本番で同じ1つ。名前は環境変数 GCS_BUCKET_NAME で受け取る
+# - 本番（Cloud Run）: Cloud Run のサービスアカウントの権限で書き込む（鍵のファイルは要らない）
+# - 手元: gcloud auth application-default login でログインした Google アカウントで書き込む
+# バケットは「誰でも読める」設定なので、返す URL はそのままブラウザで開ける
+
+_storage_client: storage.Client | None = None
+
+
+def _bucket() -> storage.Bucket:
+    global _storage_client
+    bucket_name = os.environ.get("GCS_BUCKET_NAME")
+    if not bucket_name:
+        # 設定漏れ。予期しないエラーとして 500 INTERNAL_ERROR になる（api/errors.py）。ログに理由が残る
+        raise RuntimeError("環境変数 GCS_BUCKET_NAME が設定されていません")
+    if _storage_client is None:
+        # 1回だけ作って使い回す（作るたびに認証の準備が走るため）
+        _storage_client = storage.Client()
+    return _storage_client.bucket(bucket_name)
+
+
+def _upload(data: bytes, content_type: str, extension: str) -> str:
+    # 名前はランダム（uuid）にする。同じ名前で上書きされず、URL から中身を推測されないように
+    blob = _bucket().blob(f"listings/{uuid.uuid4().hex}.{extension}")
+    blob.upload_from_string(data, content_type=content_type)
+    # https://storage.googleapis.com/<バケット名>/listings/xxxx.jpg（docs/05 3章 A-31）
+    return blob.public_url
+
+
+async def save_image(data: bytes, content_type: str, extension: str) -> str:
+    """写真を Cloud Storage に保存し、URL を返す
+
+    google-cloud-storage は「終わるまで待つ」作りなので、別のスレッドで動かす
+    （そのまま呼ぶと、保存している間ほかのリクエストが止まってしまう）
+    """
+    return await asyncio.to_thread(_upload, data, content_type, extension)

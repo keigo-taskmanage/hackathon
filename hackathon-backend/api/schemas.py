@@ -278,6 +278,12 @@ from typing import Annotated  # noqa: E402（ファイルの先頭は共通の�
 ImageUrl = Annotated[str, Field(min_length=1, max_length=1000)]
 
 
+class ImageUploadResponse(BaseModel):
+    """A-31 画像のアップロードで返す値。そのままブラウザで開ける URL"""
+
+    url: str
+
+
 class PricePredictionRequest(BaseModel):
     """A-33 予測価格で送る値。「その他」の出品は model_id が null"""
 

@@ -1,15 +1,15 @@
 # 2.4 出品（A-31・A-33〜A-36）の API の窓口（docs/05 2.4, 2.8, 3章）
 # URL の先頭の /api/v1 は main.py でまとめて付けるので、ここには書かない（docs/05 1.8）
 # どれもログインが「必要」（docs/05 2.4）。get_current_user は、未ログインなら 401 を返す
-# A-31（画像のアップロード）は、Cloud Storage の準備（docs/08 4-9）の後に足す
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.auth import get_current_user
 from api.database import get_db
 from api.models import User
 from api.schemas import (
+    ImageUploadResponse,
     ListingCreateRequest,
     ListingCreateResponse,
     ListingDetailResponse,
@@ -20,6 +20,18 @@ from api.schemas import (
 from api.services import listings as listings_service
 
 router = APIRouter()
+
+
+# multipart/form-data の file という名前で、1回に1枚（docs/05 2.8）。
+# file がないときは 400 VALIDATION_ERROR（api/errors.py）
+@router.post("/images", response_model=ImageUploadResponse, status_code=201)
+async def upload_image(
+    file: UploadFile = File(),
+    user: User = Depends(get_current_user),
+) -> ImageUploadResponse:
+    """A-31 画像のアップロード。保存先は Cloud Storage"""
+    url = await listings_service.upload_image(file)
+    return ImageUploadResponse(url=url)
 
 
 @router.post("/listings/price-prediction", response_model=PricePredictionResponse)
