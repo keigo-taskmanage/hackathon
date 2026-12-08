@@ -14,6 +14,7 @@ import SellModelPage from "./pages/SellModelPage";
 import SellDetailsPage from "./pages/SellDetailsPage";
 import SellDonePage from "./pages/SellDonePage";
 import ListingEditPage from "./pages/ListingEditPage";
+import OrderPage from "./pages/OrderPage";
 import NotFoundPage from "./pages/NotFoundPage";
 
 // URL とページの対応表
@@ -35,6 +36,7 @@ function App() {
         <Route path="/sell/details" element={<SellDetailsPage />} />
         <Route path="/sell/done/:listingId" element={<SellDonePage />} />
         <Route path="/listings/:listingId/edit" element={<ListingEditPage />} />
+        <Route path="/orders/:orderId" element={<OrderPage />} />
         <Route path="*" element={<NotFoundPage />} /> {/* どれにも当てはまらないとき */}
       </Routes>
     </>
