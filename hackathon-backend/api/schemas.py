@@ -88,14 +88,18 @@ class BrandResponse(BaseModel):
 
 
 class BrandModelResponse(BaseModel):
-    """A-12 ブランドのモデルの一覧の1件分"""
+    """A-12 ブランドのモデルの一覧の1件分
 
-    model_config = ConfigDict(from_attributes=True, validate_by_name=True)
+    purpose_ids は shoe_models の列ではなく、model_purposes から作る（services で付ける）。
+    そのため DB の行からそのままは作れず、routers で名前を指定して作る
+    """
+
+    model_config = ConfigDict(validate_by_name=True)
 
     model_id: int = Field(validation_alias="id")
     name: str
     model_code: str
-    purpose_id: int  # DB の列名も purpose_id なので、alias は要らない
+    purpose_ids: list[int]  # 用途の ID（小さい順）。1つのモデルに複数あってよい（docs/04 model_purposes）
 
 
 class PurposeResponse(BaseModel):

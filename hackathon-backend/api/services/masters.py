@@ -15,8 +15,10 @@ async def get_brands(db: AsyncSession) -> list[Brand]:
     return await masters_repository.find_brands(db)
 
 
-async def get_brand_models(db: AsyncSession, brand_id: int) -> list[ShoeModel]:
-    """A-12 ブランドのモデルの一覧
+async def get_brand_models(
+    db: AsyncSession, brand_id: int
+) -> list[tuple[ShoeModel, list[int]]]:
+    """A-12 ブランドのモデルの一覧。（モデル, 用途の ID の一覧）の組で返す
 
     - ないブランドの ID なら 404 NOT_FOUND
     - ブランドはあるがモデルが0件なら、空の配列（docs/05 2.2）
@@ -25,7 +27,14 @@ async def get_brand_models(db: AsyncSession, brand_id: int) -> list[ShoeModel]:
     brand = await masters_repository.find_brand(db, brand_id)
     if brand is None:
         raise AppError(404, "NOT_FOUND", "ブランドが見つかりません")
-    return await masters_repository.find_models_by_brand(db, brand_id)
+
+    models = await masters_repository.find_models_by_brand(db, brand_id)
+    # 用途は model_purposes にあるので、モデルの ID でまとめて取り、モデルごとに付ける
+    purpose_ids = await masters_repository.find_purpose_ids_by_models(
+        db, [model.id for model in models]
+    )
+    # 用途がまだ結ばれていないモデルは、空の配列にする
+    return [(model, purpose_ids.get(model.id, [])) for model in models]
 
 
 async def get_purposes(db: AsyncSession) -> list[Purpose]:

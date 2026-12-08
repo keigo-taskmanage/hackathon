@@ -28,8 +28,17 @@ async def get_brand_models(
 ) -> list[BrandModelResponse]:
     """A-12 ブランドのモデルの一覧。ないブランドなら 404（services で判定）"""
     models = await masters_service.get_brand_models(db, brand_id)
-    # id は model_id になる。is_wide・image_url は返さない（docs/05 3章の形にないため）
-    return [BrandModelResponse.model_validate(model) for model in models]
+    # purpose_ids は DB の行（ShoeModel）にないので、名前を指定して作る
+    # is_wide・image_url は返さない（docs/05 3章の形にないため）
+    return [
+        BrandModelResponse(
+            model_id=model.id,
+            name=model.name,
+            model_code=model.model_code,
+            purpose_ids=purpose_ids,
+        )
+        for model, purpose_ids in models
+    ]
 
 
 @router.get("/purposes", response_model=list[PurposeResponse])
