@@ -5,3 +5,4 @@ cryptography
 alembic
 python-dotenv
 firebase-admin
+google-cloud-storage
