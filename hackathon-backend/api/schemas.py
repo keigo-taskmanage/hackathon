@@ -118,3 +118,148 @@ class ConditionRankResponse(BaseModel):
 
     condition_rank: str = Field(validation_alias="rank")  # DB の列名は rank
     description: str
+
+
+# =====================================================================
+# 2.3 検索・閲覧（A-21〜A-23）… back 2.3 検索・閲覧 が担当
+# =====================================================================
+# どの型も、services が集めた値から routers で名前を指定して作る
+# （モデル名・用途名・サムネイルなど、複数のテーブルから集めた値が入るため）
+
+from pydantic import field_validator  # noqa: E402（ファイルの先頭は共通の場所なので、2.3 で使う分はここで読み込む）
+
+# 状態ランク（docs/05 1.6）。ほかの値は 400 VALIDATION_ERROR
+ConditionRankValue = Literal["A", "B", "C", "D"]
+
+
+class ModelSearchParams(BaseModel):
+    """A-21 モデルの検索で送る値（URL の ? 以降。docs/05 3章 A-21）
+
+    例: ?keyword=モデルA&purpose_id=2&condition=A,B&price_max=15000&fit=true&sort=price_asc&page=1
+    """
+
+    keyword: str | None = Field(default=None, max_length=200)  # モデル名・ブランド名・型番
+    purpose_id: int | None = None
+    # 「A,B」のようにカンマでつないで送る（下の split_condition で ["A", "B"] に直す）
+    condition: list[ConditionRankValue] | None = None
+    brand_id: int | None = None
+    price_min: int | None = Field(default=None, ge=0)
+    price_max: int | None = Field(default=None, ge=0)
+    fit: bool = True  # 初期値 true（docs/05 3章 A-21）
+    sort: Literal["price_asc", "newest"] = "price_asc"
+    page: int = Field(default=1, ge=1)
+    per_page: int = Field(default=20, ge=1, le=100)  # docs/05 1.4。多すぎる指定は断る
+
+    @field_validator("condition", mode="before")
+    @classmethod
+    def split_condition(cls, value: object) -> object:
+        """「A,B」→ ["A", "B"]。空の文字（condition=）は「指定なし」にする"""
+        # URL の ? 以降は、同じ名前が1つでも配列（["A,B"]）で届くことがあるので、両方に対応する
+        if isinstance(value, list):
+            value = ",".join(str(v) for v in value)
+        if isinstance(value, str):
+            parts = [part.strip() for part in value.split(",") if part.strip()]
+            return parts or None
+        return value
+
+
+class ModelSearchItem(BaseModel):
+    """A-21 モデルのカード1件分"""
+
+    model_id: int
+    brand_name: str
+    model_name: str
+    image_url: str | None  # まだ集めていないモデルは null（docs/04 shoe_models）
+    purpose_names: list[str]
+    min_price: int  # 条件に合う出品の中で一番安い価格
+    listing_count: int  # 条件に合う出品の数
+
+
+class OtherListingItem(BaseModel):
+    """A-21 「その他」の出品（モデルなし）1件分"""
+
+    listing_id: int
+    brand_name: str  # listings.other_brand_name
+    model_name: str  # listings.other_model_name
+    purpose_names: list[str]  # 選んだ用途1つだけ
+    size_label: str
+    condition_rank: str
+    price: int
+    thumbnail_url: str | None
+
+
+class ModelSearchResponse(BaseModel):
+    """A-21 モデルの検索で返す値"""
+
+    total: int  # 条件に合うモデルの数（other_listings は数えない）
+    fit_applied: bool  # 実際に「サイズに合う」で絞り込んだか
+    items: list[ModelSearchItem]
+    other_listings: list[OtherListingItem]  # fit_applied が true のときは空
+
+
+class SizeChartItem(BaseModel):
+    """A-22 サイズ表の1行"""
+
+    size_label: str
+    size_cm: float
+    foot_length_min: float
+    foot_length_max: float
+
+
+class ModelListingItem(BaseModel):
+    """A-22 モデルの出品1件分"""
+
+    listing_id: int
+    size_label: str
+    size_cm: float | None
+    condition_rank: str
+    price: int
+    thumbnail_url: str | None
+
+
+class ModelDetailResponse(BaseModel):
+    """A-22 モデル詳細で返す値"""
+
+    model_id: int
+    brand_name: str
+    model_name: str
+    model_code: str
+    is_wide: bool
+    purpose_names: list[str]
+    image_url: str | None
+    my_fit_size: str | None  # ログインして足の情報がある人だけ。合うサイズがなければ null
+    size_chart: list[SizeChartItem]
+    listings: list[ModelListingItem]  # 全サイズの出品中（on_sale）だけ、安い順
+
+
+class ListingImageItem(BaseModel):
+    """A-23 出品の写真1枚分"""
+
+    url: str
+    kind: Literal["normal", "size_tag"]
+
+
+class ListingDetailResponse(BaseModel):
+    """A-23 出品詳細で返す値（A-35 も同じ形を返す）
+
+    「その他」の出品は model_id・size_cm・foot_length_min・foot_length_max・is_my_fit が null
+    """
+
+    listing_id: int
+    model_id: int | None
+    brand_name: str
+    model_name: str
+    purpose_names: list[str]
+    size_label: str
+    size_cm: float | None
+    foot_length_min: float | None
+    foot_length_max: float | None
+    is_my_fit: bool | None  # ゲスト・足の情報が未登録の人・「その他」の出品は null
+    condition_rank: str
+    price: int
+    purchase_year: int
+    description: str | None
+    status: Literal["on_sale", "sold", "deleted"]
+    seller_nickname: str
+    is_mine: bool  # ゲストなら false
+    images: list[ListingImageItem]
