@@ -30,6 +30,20 @@ export function getBrands() {
   return apiFetch<BrandResponse[]>("/brands");
 }
 
+// A-12 の1件分。purpose_ids は配列（1つのモデルに用途が複数あってよい。docs/05 3章）
+export type BrandModelResponse = {
+  model_id: number;
+  name: string;
+  model_code: string;
+  purpose_ids: number[];
+};
+
+// A-12 ブランドのモデルの一覧（S-12 のモデル選びで使う）
+// ないブランドの ID なら 404 NOT_FOUND、モデルが0件のブランドは空の配列
+export function getBrandModels(brandId: number) {
+  return apiFetch<BrandModelResponse[]>(`/brands/${brandId}/models`);
+}
+
 // A-14 の1件分。description はまだ「未決」のこともある（docs/02 6章）
 export type ConditionRankResponse = {
   condition_rank: ConditionRank;

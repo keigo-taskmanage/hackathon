@@ -24,14 +24,11 @@ import {
   PurposeResponse,
 } from "../api/masters";
 import { ConditionRank, getModel, ModelDetailResponse } from "../api/search";
-import { createListing, predictPrice, uploadImage } from "../api/listings";
+import { createListing, IMAGE_MAX_BYTES, IMAGE_TYPES, predictPrice, uploadImage } from "../api/listings";
 
 // 写真の枚数（サイズタグ以外。docs/05 A-34）
 const IMAGES_MIN = 3;
 const IMAGES_MAX = 9;
-// A-31 で送れる写真（docs/05 A-31）
-const IMAGE_TYPES = ["image/jpeg", "image/png"];
-const IMAGE_MAX_BYTES = 10 * 1024 * 1024;
 // 「その他」の表記サイズの文字数の上限（docs/05 A-34）
 const SIZE_LABEL_MAX = 20;
 // 購入年度として受け付けるいちばん古い年（打ち間違いに気づけるようにするための目安）

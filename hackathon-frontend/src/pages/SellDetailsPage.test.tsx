@@ -11,7 +11,13 @@ import { createListing, predictPrice, uploadImage } from "../api/listings";
 
 jest.mock("../api/masters");
 jest.mock("../api/search");
-jest.mock("../api/listings");
+// IMAGE_TYPES などの定数は本物を使い、関数だけ偽物にする
+jest.mock("../api/listings", () => ({
+  ...jest.requireActual("../api/listings"),
+  uploadImage: jest.fn(),
+  predictPrice: jest.fn(),
+  createListing: jest.fn(),
+}));
 // ログイン済みの人として開く
 jest.mock("../api/firebase", () => ({
   auth: { authStateReady: () => Promise.resolve(), currentUser: { uid: "u1" } },
