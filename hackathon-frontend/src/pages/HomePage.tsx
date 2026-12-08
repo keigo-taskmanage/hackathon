@@ -78,6 +78,24 @@ function HomePage() {
           <h2>用途から探す</h2>
           {purposeList}
         </section>
+
+        {/* 出品ボタン（docs/03 S-01）。押したら S-12（/sell）へ
+            ログインが要るかどうかは S-12 が確かめて、未ログインならログインへ送る（docs/03 S-12・2.3）
+            画面を移るだけなので <button> ではなく Link を使い、見た目だけボタンにする */}
+        <Link
+          to="/sell"
+          style={{
+            margin: "24px 0",
+            padding: "12px 32px",
+            borderRadius: "8px",
+            background: "#61dafb",
+            color: "#282c34",
+            fontWeight: "bold",
+            textDecoration: "none",
+          }}
+        >
+          出品する
+        </Link>
       </header>
     </div>
   );

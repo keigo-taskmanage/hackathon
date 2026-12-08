@@ -45,6 +45,15 @@ test("用途が0件なら、そう表示する", async () => {
   expect(await screen.findByText("用途がありません")).toBeInTheDocument();
 });
 
+test("「出品する」は S-12（/sell）へのリンクになる", async () => {
+  mockGetPurposes.mockResolvedValue([]);
+  renderHome();
+
+  expect(screen.getByRole("link", { name: "出品する" })).toHaveAttribute("href", "/sell");
+  // 用途の読み込みが終わるまで待つ（待たないと、テストの後に画面が変わって警告が出る）
+  expect(await screen.findByText("用途がありません")).toBeInTheDocument();
+});
+
 test("失敗したら、ApiError の message を表示する", async () => {
   mockGetPurposes.mockRejectedValue(
     new ApiError(0, "NETWORK_ERROR", "API に接続できません")
