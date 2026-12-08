@@ -11,7 +11,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from api.database import engine
 from api.errors import register_error_handlers
 from api.routers import hello
+from api.routers import listings
 from api.routers import masters
+from api.routers import search
+from api.routers import users
 
 ALEMBIC_INI = Path(__file__).resolve().parent.parent / "alembic.ini"
 
@@ -72,6 +75,9 @@ app.add_middleware(
 #   （CLAUDE.md 3.6「共通ファイルと担当の分け方」。ここ以外の main.py は back 共通の担当）
 V1_ROUTERS: list[APIRouter] = [
     masters.router,  # 2.2 マスタ（A-11〜A-14）
+    users.router,  # 2.1 会員・足の情報（A-01〜A-07）
+    search.router,  # 2.3 検索・閲覧（A-21〜A-23）
+    listings.router,  # 2.4 出品（A-31・A-33〜A-36）
 ]
 
 for router in V1_ROUTERS:
