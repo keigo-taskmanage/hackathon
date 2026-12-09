@@ -21,6 +21,7 @@ import {
   ReferenceShoeResponse,
   saveFootProfile,
 } from "../api/users";
+import { Loading, Page } from "../components/ui";
 
 const PAGE_PATH = "/mypage/foot-profile";
 
@@ -167,114 +168,121 @@ function FootProfilePage() {
   };
 
   if (loading) {
-    return <p style={{ textAlign: "center" }}>読み込み中…</p>;
+    return (
+      <Page width="form">
+        <Loading />
+      </Page>
+    );
   }
 
   return (
-    <div style={{ maxWidth: "420px", margin: "32px auto", padding: "0 16px" }}>
-      <h1>足の情報</h1>
-      <p>あなたの足に合う靴を探すために使います。3つとも入れてください。</p>
+    <Page width="form">
+      <div className="panel form-panel">
+        <h1 className="h1 mb-0">足の情報</h1>
+        <p className="text text-secondary form-lead">あなたの足に合う靴を探すために使います。3つとも入れてください。</p>
 
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        {/* 1. 足長 */}
-        <label>
-          足長（cm）
-          <input
-            type="number"
-            inputMode="decimal"
-            step="0.1"
-            min={FOOT_LENGTH_MIN}
-            max={FOOT_LENGTH_MAX}
-            required
-            placeholder="26.5"
-            value={footLength}
-            onChange={(e) => setFootLength(e.target.value)}
-            style={{ display: "block", width: "100%" }}
-          />
-        </label>
-        <details>
-          <summary>足長の測り方</summary>
-          <ol style={{ margin: "8px 0", paddingLeft: "20px" }}>
-            <li>紙を壁にぴったり付けて床に置き、かかとを壁に付けて立つ</li>
-            <li>いちばん長い指の先に、床と垂直に印を付ける</li>
-            <li>壁から印までの長さを測る。左右で違うときは長いほうを入れる</li>
-          </ol>
-        </details>
-
-        {/* 2. 足幅 */}
-        <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-          <legend>足幅</legend>
-          <label style={{ marginRight: "16px" }}>
-            <input
-              type="radio"
-              name="foot_width"
-              value="normal"
-              required
-              checked={footWidth === "normal"}
-              onChange={() => setFootWidth("normal")}
-            />
-            普通
-          </label>
-          <label>
-            <input
-              type="radio"
-              name="foot_width"
-              value="wide"
-              checked={footWidth === "wide"}
-              onChange={() => setFootWidth("wide")}
-            />
-            幅広
-          </label>
-        </fieldset>
-
-        {/* 3. 普段の靴 */}
-        <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-          <legend>普段履いている靴（1足）</legend>
-          <div style={{ display: "flex", gap: "8px" }}>
-            <label style={{ flex: 1 }}>
-              ブランド
-              <select
-                required
-                value={brandId}
-                onChange={(e) => setBrandId(e.target.value)}
-                style={{ display: "block", width: "100%" }}
-              >
-                <option value="">選んでください</option>
-                {brands.map((b) => (
-                  <option key={b.brand_id} value={b.brand_id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label style={{ flex: 1 }}>
-              サイズ（cm）
+        <form onSubmit={handleSubmit} className="form-sections">
+          {/* 1. 足長 */}
+          <div>
+            <label className="field">
+              <span className="field-label">足長（cm）</span>
               <input
                 type="number"
                 inputMode="decimal"
-                step="0.5"
-                min="10"
-                max="40"
+                step="0.1"
+                min={FOOT_LENGTH_MIN}
+                max={FOOT_LENGTH_MAX}
                 required
-                placeholder="27.0"
-                value={sizeLabel}
-                onChange={(e) => setSizeLabel(e.target.value)}
-                style={{ display: "block", width: "100%" }}
+                placeholder="26.5"
+                className="input num foot-length-input"
+                value={footLength}
+                onChange={(e) => setFootLength(e.target.value)}
               />
             </label>
+            <details className="foot-howto">
+              <summary className="link">足長の測り方</summary>
+              <ol className="note">
+                <li>紙を壁にぴったり付けて床に置き、かかとを壁に付けて立つ</li>
+                <li>いちばん長い指の先に、床と垂直に印を付ける</li>
+                <li>壁から印までの長さを測る。左右で違うときは長いほうを入れる</li>
+              </ol>
+            </details>
           </div>
-        </fieldset>
 
-        {error !== null && (
-          <p role="alert" style={{ color: "crimson", margin: 0 }}>
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={submitting}>
-          {submitting ? "保存中…" : "保存する"}
-        </button>
-      </form>
-    </div>
+          {/* 2. 足幅 */}
+          <fieldset className="field form-fieldset">
+            <legend className="field-label">足幅</legend>
+            <div className="choice-row">
+              <label className="choice choice-button foot-width-choice">
+                <input
+                  type="radio"
+                  name="foot_width"
+                  value="normal"
+                  required
+                  checked={footWidth === "normal"}
+                  onChange={() => setFootWidth("normal")}
+                />
+                普通
+              </label>
+              <label className="choice choice-button foot-width-choice">
+                <input
+                  type="radio"
+                  name="foot_width"
+                  value="wide"
+                  checked={footWidth === "wide"}
+                  onChange={() => setFootWidth("wide")}
+                />
+                幅広
+              </label>
+            </div>
+          </fieldset>
+
+          {/* 3. 普段の靴 */}
+          <fieldset className="field form-fieldset">
+            <legend className="field-label">普段履いている靴（1足）</legend>
+            <div className="foot-shoe">
+              <label className="field foot-shoe-brand">
+                <span className="field-label">ブランド</span>
+                <select required className="select" value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+                  <option value="">選んでください</option>
+                  {brands.map((b) => (
+                    <option key={b.brand_id} value={b.brand_id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="field foot-shoe-size">
+                <span className="field-label">サイズ（cm）</span>
+                <input
+                  type="number"
+                  inputMode="decimal"
+                  step="0.5"
+                  min="10"
+                  max="40"
+                  required
+                  placeholder="27.0"
+                  className="input num"
+                  value={sizeLabel}
+                  onChange={(e) => setSizeLabel(e.target.value)}
+                />
+              </label>
+            </div>
+          </fieldset>
+
+          <div className="form-submit">
+            {error !== null && (
+              <p role="alert" className="error-box">
+                {error}
+              </p>
+            )}
+            <button type="submit" disabled={submitting} className="btn btn-primary foot-submit">
+              {submitting ? "保存中…" : "保存する"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </Page>
   );
 }
 
