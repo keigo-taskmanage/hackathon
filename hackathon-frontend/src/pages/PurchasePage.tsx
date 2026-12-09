@@ -14,6 +14,7 @@ import { auth } from "../api/firebase";
 import { ApiError } from "../api/client";
 import { getListing, ListingDetailResponse } from "../api/search";
 import { purchaseListing } from "../api/orders";
+import { BackLink, ErrorMessage, Loading, NoPhoto, Page } from "../components/ui";
 
 // 購入の失敗。final が true なら、もう一度押しても買えない（売り切れなど）ので購入ボタンを消す
 type PurchaseError = { message: string; final: boolean };
@@ -94,35 +95,38 @@ function PurchasePage() {
   // ---- S-06 購入完了 ----
   if (orderId !== null) {
     return (
-      <div style={pageStyle}>
-        <h1>購入が完了しました</h1>
-        <p>出品者の発送をお待ちください。取引の進み具合は取引画面で確かめられます。</p>
-        <div style={{ display: "flex", gap: "12px", marginTop: "16px" }}>
-          <Link to={`/orders/${orderId}`} style={buttonStyle}>
-            取引画面へ
-          </Link>
-          <Link to="/" style={{ ...buttonStyle, background: "#555" }}>
-            ホームへ
-          </Link>
+      <Page width="form">
+        <div className="panel done-panel">
+          <span className="done-icon" aria-hidden="true">✓</span>
+          <h1 className="h1 mb-0">購入が完了しました</h1>
+          <p className="text text-secondary done-text">出品者の発送をお待ちください。取引の進み具合は取引画面で確かめられます。</p>
+          <div className="done-actions">
+            <Link to={`/orders/${orderId}`} className="btn btn-primary">
+              取引画面へ
+            </Link>
+            <Link to="/" className="btn btn-secondary">
+              ホームへ
+            </Link>
+          </div>
         </div>
-      </div>
+      </Page>
     );
   }
 
   // ---- S-05 購入確認 ----
   if (loadError !== null) {
     return (
-      <div style={pageStyle}>
-        <p>{loadError}</p>
-        <Link to="/">ホームへ戻る</Link>
-      </div>
+      <Page width="form">
+        <ErrorMessage>{loadError}</ErrorMessage>
+        <BackLink to="/">ホームへ戻る</BackLink>
+      </Page>
     );
   }
   if (listing === null) {
     return (
-      <div style={pageStyle}>
-        <p>読み込み中…</p>
-      </div>
+      <Page width="form">
+        <Loading />
+      </Page>
     );
   }
 
@@ -135,55 +139,68 @@ function PurchasePage() {
   if (listing.status === "deleted") closedReason = "この出品は削除されたため、購入できません";
   else if (listing.status === "sold") closedReason = "この商品はすでに売り切れです";
   else if (listing.is_mine) closedReason = "自分の出品は購入できません";
+  // 購入ボタンを出すか（買えない理由がなく、もう一度押しても買えない失敗でもない）
+  const canPurchase = closedReason === null && !purchaseError?.final;
 
   return (
-    <div style={pageStyle}>
-      <h1>購入確認</h1>
+    <Page width="form">
+      <div className="panel purchase-panel">
+        <h1 className="h1">購入確認</h1>
 
-      {/* 商品の要約（写真・モデル・サイズ・状態・価格） */}
-      <section style={{ display: "flex", gap: "16px", alignItems: "flex-start", flexWrap: "wrap" }}>
-        {image !== null ? (
-          <img src={image.url} alt="商品の写真" style={{ width: 160, height: 160, objectFit: "cover", borderRadius: "8px" }} />
-        ) : (
-          <div style={noImageStyle}>写真なし</div>
-        )}
-        <div>
-          <p style={{ margin: 0, color: "#666" }}>{listing.brand_name}</p>
-          <p style={{ margin: "4px 0", fontSize: "1.2em", fontWeight: "bold" }}>{listing.model_name}</p>
-          <table style={{ borderCollapse: "collapse", margin: "8px 0" }}>
-            <tbody>
-              <Row label="サイズ">{sizeText}</Row>
-              <Row label="状態">{listing.condition_rank}</Row>
-              <Row label="価格">¥{listing.price.toLocaleString()}</Row>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* 購入ボタン、または買えない理由 */}
-      <div style={{ margin: "24px 0" }}>
+        {/* 買えない理由・購入の失敗（見出しの直下） */}
         {closedReason !== null ? (
-          <p style={closedStyle}>{closedReason}</p>
+          <p className="notice notice-closed purchase-message">{closedReason}</p>
         ) : purchaseError?.final ? (
-          <p role="alert" style={closedStyle}>
+          <p role="alert" className="notice notice-closed purchase-message">
             {purchaseError.message}
           </p>
         ) : (
-          <>
-            {purchaseError !== null && (
-              <p role="alert" style={{ color: "#c62828" }}>
-                {purchaseError.message}
-              </p>
-            )}
-            <button type="button" onClick={handlePurchase} disabled={purchasing} style={{ ...buttonStyle, border: "none", cursor: purchasing ? "wait" : "pointer" }}>
-              {purchasing ? "購入しています…" : "購入を確定する"}
-            </button>
-          </>
+          purchaseError !== null && (
+            <p role="alert" className="error-box">
+              {purchaseError.message}
+            </p>
+          )
         )}
-      </div>
 
-      <Link to={`/listings/${listing.listing_id}`}>出品詳細へ戻る</Link>
-    </div>
+        {/* 商品の要約（写真・モデル・サイズ・状態・価格） */}
+        <section className="purchase-summary">
+          {image !== null ? (
+            <img src={image.url} alt="商品の写真" className="photo photo-cover purchase-photo" />
+          ) : (
+            <NoPhoto label="写真なし" className="purchase-photo" />
+          )}
+          <div className="purchase-names">
+            <p className="brand-label">{listing.brand_name}</p>
+            <p className="purchase-model">{listing.model_name}</p>
+          </div>
+        </section>
+        <table className="table purchase-table">
+          <tbody>
+            <Row label="サイズ">{sizeText}</Row>
+            <Row label="状態">{listing.condition_rank}</Row>
+            <Row label="価格">
+              <span className="purchase-price">¥{listing.price.toLocaleString()}</span>
+            </Row>
+          </tbody>
+        </table>
+
+        {/* 購入ボタン */}
+        {canPurchase && (
+          <button
+            type="button"
+            onClick={handlePurchase}
+            disabled={purchasing}
+            className="btn btn-primary btn-lg btn-block purchase-button"
+          >
+            {purchasing ? "購入しています…" : "購入を確定する"}
+          </button>
+        )}
+
+        <div className="text-center">
+          <BackLink to={`/listings/${listing.listing_id}`}>出品詳細へ戻る</BackLink>
+        </div>
+      </div>
+    </Page>
   );
 }
 
@@ -212,17 +229,10 @@ function toPurchaseError(e: unknown): PurchaseError {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <tr>
-      <th style={{ ...cellStyle, background: "#f5f5f5", textAlign: "left", whiteSpace: "nowrap" }}>{label}</th>
-      <td style={cellStyle}>{children}</td>
+      <th>{label}</th>
+      <td>{children}</td>
     </tr>
   );
 }
-
-// 見た目（*.css は front 共通の担当なので、このページだけの見た目はここに書く）
-const pageStyle = { maxWidth: "800px", margin: "0 auto", padding: "16px", textAlign: "left" as const };
-const cellStyle = { border: "1px solid #ccc", padding: "6px 12px" };
-const closedStyle = { display: "inline-block", background: "#eee", color: "#555", padding: "12px 32px", borderRadius: "8px", fontWeight: "bold" as const, margin: 0 };
-const buttonStyle = { display: "inline-block", padding: "12px 32px", background: "#e53935", color: "#fff", borderRadius: "8px", textDecoration: "none", fontWeight: "bold" as const, fontSize: "1em" };
-const noImageStyle = { width: 160, height: 160, borderRadius: "8px", background: "#eee", color: "#888", display: "flex", alignItems: "center", justifyContent: "center" };
 
 export default PurchasePage;

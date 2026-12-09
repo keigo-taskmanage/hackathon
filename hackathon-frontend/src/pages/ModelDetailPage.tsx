@@ -9,6 +9,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { getModel, ModelDetailResponse, ModelListingItem } from "../api/search";
+import { BackLink, ErrorMessage, Loading, Page } from "../components/ui";
 
 function ModelDetailPage() {
   const { modelId } = useParams(); // /models/3 なら "3"
@@ -59,17 +60,17 @@ function ModelDetailPage() {
 
   if (error !== null) {
     return (
-      <div style={pageStyle}>
-        <p>{error}</p>
-        <Link to="/">ホームへ戻る</Link>
-      </div>
+      <Page width="wide">
+        <ErrorMessage>{error}</ErrorMessage>
+        <BackLink to="/">ホームへ戻る</BackLink>
+      </Page>
     );
   }
   if (model === null) {
     return (
-      <div style={pageStyle}>
-        <p>読み込み中…</p>
-      </div>
+      <Page width="wide">
+        <Loading />
+      </Page>
     );
   }
 
@@ -82,33 +83,31 @@ function ModelDetailPage() {
 
   let listingSection: ReactNode;
   if (fitSize === null) {
-    // ゲスト・足の情報が未登録: 全部の出品を出し、登録を案内する（S-02 の案内と同じ考え方）
+    // ゲスト・足の情報が未登録: 全部の出品を出す（登録の案内は、上の「あなたに合うサイズ」の場所に出す）
     listingSection = (
-      <section>
-        <p style={noticeStyle}>
-          <Link to="/login" state={{ from: location.pathname }}>
-            ログイン
-          </Link>
-          して足の情報を登録すると、あなたに合うサイズが分かります
-        </p>
-        <h2>出品（全部のサイズ）</h2>
+      <section className="model-section">
+        <h2 className="h2 mt-0">出品（全部のサイズ）</h2>
         <ListingList listings={model.listings} emptyText="出品中の商品はまだありません" />
       </section>
     );
   } else {
     listingSection = (
-      <section>
-        <h2>あなたに合うサイズ（{fitSize}cm）の出品</h2>
+      <section className="model-section">
+        <h2 className="h2 mt-0">あなたに合うサイズ（{fitSize}cm）の出品</h2>
         <ListingList listings={fitListings} emptyText="あなたに合うサイズの出品はまだありません" />
 
         {otherListings.length > 0 && (
           <>
-            <button type="button" onClick={() => setShowOtherSizes(!showOtherSizes)}>
+            <button
+              type="button"
+              className="btn btn-secondary model-other-toggle"
+              onClick={() => setShowOtherSizes(!showOtherSizes)}
+            >
               {showOtherSizes ? "他のサイズを閉じる" : `他のサイズも見る（${otherListings.length}件）`}
             </button>
             {showOtherSizes && (
               <>
-                <h2>他のサイズの出品</h2>
+                <h2 className="h2">他のサイズの出品</h2>
                 <ListingList listings={otherListings} emptyText="" />
               </>
             )}
@@ -119,87 +118,98 @@ function ModelDetailPage() {
   }
 
   return (
-    <div style={pageStyle}>
-      {/* モデルの情報 */}
-      <section style={{ display: "flex", gap: "24px", flexWrap: "wrap", alignItems: "flex-start" }}>
-        <ShoeImage src={model.image_url} alt={model.model_name} size={240} />
-        <div>
-          <p style={{ margin: 0, color: "#666" }}>{model.brand_name}</p>
-          <h1 style={{ margin: "4px 0" }}>{model.model_name}</h1>
-          <p style={{ margin: 0, color: "#666" }}>型番: {model.model_code}</p>
-          <p>
-            用途: {model.purpose_names.length > 0 ? model.purpose_names.join("・") : "なし"}
-            {model.is_wide && <span style={tagStyle}>ワイド</span>}
-          </p>
-        </div>
-      </section>
+    <Page width="wide">
+      {/* モデルの情報（左: 写真 / 右: ブランド・名前・型番・用途・あなたに合うサイズ） */}
+      <section className="panel model-summary">
+        <ShoeImage src={model.image_url} alt={model.model_name} className="model-photo photo-lg" />
+        <div className="model-info">
+          <p className="brand-label">{model.brand_name}</p>
+          <h1 className="h1 mb-0 model-name">{model.model_name}</h1>
+          <p className="note note-muted model-code">型番: {model.model_code}</p>
+          <div className="model-purpose">
+            <p className="text">
+              用途: {model.purpose_names.length > 0 ? model.purpose_names.join("・") : "なし"}
+            </p>
+            {model.is_wide && <span className="tag tag-strong">ワイド</span>}
+          </div>
 
-      {/* あなたに合うサイズ */}
-      {fitSize !== null && (
-        <section style={fitBoxStyle}>
-          <p style={{ margin: 0 }}>あなたに合うサイズ</p>
-          <p style={{ margin: "4px 0", fontSize: "1.8em", fontWeight: "bold" }}>{fitSize}cm</p>
-          {fitRow && (
-            <p style={{ margin: 0, color: "#666" }}>
-              足長 {fitRow.foot_length_min.toFixed(1)}〜{fitRow.foot_length_max.toFixed(1)}cm の人に合うサイズです
+          {fitSize !== null ? (
+            // あなたに合うサイズ
+            <section className="notice notice-good model-fit">
+              <p className="model-fit-title">あなたに合うサイズ</p>
+              <p className="big-number model-fit-size">{fitSize}cm</p>
+              {fitRow && (
+                <p className="notice-sub model-fit-note num">
+                  足長 {fitRow.foot_length_min.toFixed(1)}〜{fitRow.foot_length_max.toFixed(1)}cm の人に合うサイズです
+                </p>
+              )}
+            </section>
+          ) : (
+            // ゲスト・足の情報が未登録: 登録を案内する（S-02 の案内と同じ考え方）
+            <p className="notice notice-warn model-fit">
+              <Link to="/login" state={{ from: location.pathname }}>
+                ログイン
+              </Link>
+              して足の情報を登録すると、あなたに合うサイズが分かります
             </p>
           )}
-        </section>
-      )}
+        </div>
+      </section>
 
       {listingSection}
 
       {/* サイズ表 */}
-      <section>
-        <h2>サイズ表</h2>
+      <section className="model-section">
+        <h2 className="h2 mt-0">サイズ表</h2>
         {model.size_chart.length === 0 ? (
-          <p>サイズ表はまだありません</p>
+          <p className="text text-secondary">サイズ表はまだありません</p>
         ) : (
-          <table style={{ borderCollapse: "collapse" }}>
-            <thead>
-              <tr>
-                <th style={cellStyle}>表記サイズ</th>
-                <th style={cellStyle}>合う足長</th>
-              </tr>
-            </thead>
-            <tbody>
-              {model.size_chart.map((row) => (
-                <tr
-                  key={row.size_label}
-                  // 自分に合うサイズの行を目立たせる
-                  style={row.size_label === fitSize ? { background: "#fff3c4", fontWeight: "bold" } : undefined}
-                >
-                  <td style={cellStyle}>{row.size_label}cm</td>
-                  <td style={cellStyle}>
-                    {row.foot_length_min.toFixed(1)}〜{row.foot_length_max.toFixed(1)}cm
-                  </td>
+          <div className="model-size-panel">
+            <table className="table model-size-table">
+              <thead>
+                <tr>
+                  <th>表記サイズ</th>
+                  <th>合う足長</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {model.size_chart.map((row) => (
+                  // 自分に合うサイズの行を目立たせる
+                  <tr key={row.size_label} className={row.size_label === fitSize ? "is-highlight" : undefined}>
+                    <td>{row.size_label}cm</td>
+                    <td>
+                      {row.foot_length_min.toFixed(1)}〜{row.foot_length_max.toFixed(1)}cm
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
-    </div>
+    </Page>
   );
 }
 
 // 出品の一覧。1件押すと出品詳細（S-04）へ
 function ListingList({ listings, emptyText }: { listings: ModelListingItem[]; emptyText: string }) {
   if (listings.length === 0) {
-    return <p>{emptyText}</p>;
+    return emptyText ? <p className="text text-secondary">{emptyText}</p> : null;
   }
   return (
-    <ul style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: "8px" }}>
+    <ul className="list">
       {listings.map((listing) => (
         <li key={listing.listing_id}>
-          <Link
-            to={`/listings/${listing.listing_id}`}
-            style={{ display: "flex", gap: "12px", alignItems: "center", color: "inherit", textDecoration: "none", border: "1px solid #ddd", borderRadius: "8px", padding: "8px" }}
-          >
-            <ShoeImage src={listing.thumbnail_url} alt={`出品 ${listing.listing_id}`} size={64} />
-            <span>{listing.size_label}cm</span>
-            <span>状態 {listing.condition_rank}</span>
-            <span style={{ marginLeft: "auto", fontWeight: "bold" }}>¥{listing.price.toLocaleString()}</span>
+          <Link to={`/listings/${listing.listing_id}`} className="list-row">
+            <ShoeImage src={listing.thumbnail_url} alt={`出品 ${listing.listing_id}`} className="model-row-photo photo-cover" />
+            <span className="model-row-size num">{listing.size_label}cm</span>
+            <span className="tag">状態 {listing.condition_rank}</span>
+            <span className="list-row-end">
+              <span className="model-row-price num">¥{listing.price.toLocaleString()}</span>
+              <span className="model-row-arrow" aria-hidden="true">
+                &gt;
+              </span>
+            </span>
           </Link>
         </li>
       ))}
@@ -209,29 +219,18 @@ function ListingList({ listings, emptyText }: { listings: ModelListingItem[]; em
 
 // 靴の画像。URL がない（null）か、読み込めなかったときは、仮の画像（「画像なし」の灰色の箱）を出す
 // （モデルの公式画像は最初の1周では集めていないので null が来る。docs/04 shoe_models.image_url）
-function ShoeImage({ src, alt, size }: { src: string | null; alt: string; size: number }) {
+// 大きさは className で決める（styles/pages.css）
+function ShoeImage({ src, alt, className }: { src: string | null; alt: string; className: string }) {
   const [failed, setFailed] = useState(false);
-  const boxStyle = { width: size, height: size, borderRadius: "8px", flexShrink: 0 };
 
   if (src === null || failed) {
     return (
-      <div
-        role="img"
-        aria-label={`${alt}（画像なし）`}
-        style={{ ...boxStyle, background: "#e0e0e0", color: "#888", display: "flex", alignItems: "center", justifyContent: "center", fontSize: size > 100 ? "1em" : "0.7em" }}
-      >
+      <div role="img" aria-label={`${alt}（画像なし）`} className={`no-photo ${className}`}>
         画像なし
       </div>
     );
   }
-  return <img src={src} alt={alt} onError={() => setFailed(true)} style={{ ...boxStyle, objectFit: "cover" }} />;
+  return <img src={src} alt={alt} onError={() => setFailed(true)} className={`photo ${className}`} />;
 }
-
-// 見た目（*.css は front 共通の担当なので、このページだけの見た目はここに書く）
-const pageStyle = { maxWidth: "800px", margin: "0 auto", padding: "16px", textAlign: "left" as const };
-const noticeStyle = { background: "#eef6ff", padding: "8px 12px", borderRadius: "8px" };
-const fitBoxStyle = { background: "#fff8e1", border: "1px solid #f0c000", borderRadius: "8px", padding: "12px 16px", margin: "16px 0" };
-const tagStyle = { marginLeft: "8px", padding: "2px 8px", background: "#333", color: "#fff", borderRadius: "4px", fontSize: "0.8em" };
-const cellStyle = { border: "1px solid #ccc", padding: "4px 12px" };
 
 export default ModelDetailPage;

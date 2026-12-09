@@ -31,6 +31,7 @@ import {
 } from "../api/masters";
 import { ConditionRank, ModelDetailResponse } from "../api/search";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES, predictPrice, uploadImage } from "../api/listings";
+import { Loading } from "./ui";
 
 // 写真の枚数（サイズタグ以外。docs/05 A-34）
 const IMAGES_MIN = 3;
@@ -303,11 +304,11 @@ function ListingForm({
   };
 
   if (loading) {
-    return <p style={{ textAlign: "center" }}>読み込み中…</p>;
+    return <Loading />;
   }
   if (loadError !== null) {
     return (
-      <p role="alert" style={{ textAlign: "center", color: "crimson" }}>
+      <p role="alert" className="error-box">
         {loadError}
       </p>
     );
@@ -317,122 +318,116 @@ function ListingForm({
   const chartRow = model?.size_chart.find((row) => row.size_label === sizeLabel) ?? null;
   const uploadedCount = photos.filter((p) => p.url !== null).length;
 
+  // 見た目は docs/11 S-13（styles/pages.css の lf-*）
   return (
     <>
       {/* 選んだモデルとサイズタグの写真（確認用） */}
-      <section style={{ display: "flex", gap: "12px", alignItems: "center", marginBottom: "16px" }}>
-        <img
-          src={sizeTagImageUrl}
-          alt="サイズタグの写真"
-          style={{ width: "80px", height: "80px", objectFit: "cover", borderRadius: "4px" }}
-        />
-        <div>
+      <section className="lf-summary">
+        <img src={sizeTagImageUrl} alt="サイズタグの写真" className="photo photo-cover lf-summary-photo" />
+        <div className="lf-summary-names">
           {model !== null ? (
             <>
-              <div>{model.brand_name}</div>
+              <div className="note">{model.brand_name}</div>
               <strong>{model.model_name}</strong>
             </>
           ) : (
             <>
-              <div>{other?.brand_name}</div>
+              <div className="note">{other?.brand_name}</div>
               <strong>{other?.model_name}</strong>（一覧にないモデル）
             </>
           )}
         </div>
       </section>
 
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      <form onSubmit={handleSubmit} className="lf-form">
         {/* 表記サイズ */}
-        <label>
-          表記サイズ
-          {model !== null ? (
-            <select
-              required
-              value={sizeLabel}
-              onChange={(e) => setSizeLabel(e.target.value)}
-              style={{ display: "block", width: "100%" }}
-            >
-              <option value="">選んでください</option>
-              {model.size_chart.map((row) => (
-                <option key={row.size_label} value={row.size_label}>
-                  {row.size_label}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <input
-              type="text"
-              required
-              maxLength={SIZE_LABEL_MAX}
-              placeholder="タグに書いてあるサイズ（例: 26.5）"
-              value={sizeLabel}
-              onChange={(e) => setSizeLabel(e.target.value)}
-              style={{ display: "block", width: "100%" }}
-            />
-          )}
-        </label>
-        {chartRow !== null && <p style={{ margin: 0 }}>このサイズは {chartRow.size_cm.toFixed(1)} cm です</p>}
+        <div className="lf-size">
+          <label className="field lf-size-field">
+            <span className="field-label">表記サイズ</span>
+            {model !== null ? (
+              <select required className="select" value={sizeLabel} onChange={(e) => setSizeLabel(e.target.value)}>
+                <option value="">選んでください</option>
+                {model.size_chart.map((row) => (
+                  <option key={row.size_label} value={row.size_label}>
+                    {row.size_label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                required
+                maxLength={SIZE_LABEL_MAX}
+                placeholder="タグに書いてあるサイズ（例: 26.5）"
+                className="input"
+                value={sizeLabel}
+                onChange={(e) => setSizeLabel(e.target.value)}
+              />
+            )}
+          </label>
+          {chartRow !== null && <p className="lf-size-cm num">このサイズは {chartRow.size_cm.toFixed(1)} cm です</p>}
+        </div>
 
         {/* 状態 */}
-        <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-          <legend>状態</legend>
-          {ranks.map((r) => (
-            <label key={r.condition_rank} style={{ display: "block" }}>
-              <input
-                type="radio"
-                name="condition_rank"
-                value={r.condition_rank}
-                required
-                checked={conditionRank === r.condition_rank}
-                onChange={() => setConditionRank(r.condition_rank)}
-              />
-              {r.condition_rank}
-              {r.description !== "" && r.description !== "未決" && `（${r.description}）`}
-            </label>
-          ))}
+        <fieldset className="form-fieldset">
+          <legend className="field-label">状態</legend>
+          <div className="lf-ranks">
+            {ranks.map((r) => (
+              <label key={r.condition_rank} className="choice choice-button">
+                <input
+                  type="radio"
+                  name="condition_rank"
+                  value={r.condition_rank}
+                  required
+                  checked={conditionRank === r.condition_rank}
+                  onChange={() => setConditionRank(r.condition_rank)}
+                />
+                {r.condition_rank}
+                {r.description !== "" && r.description !== "未決" && `（${r.description}）`}
+              </label>
+            ))}
+          </div>
         </fieldset>
 
         {/* 写真 */}
-        <fieldset style={{ border: "none", padding: 0, margin: 0 }}>
-          <legend>
+        <fieldset className="form-fieldset">
+          <legend className="field-label num">
             写真（サイズタグとは別に {IMAGES_MIN}〜{IMAGES_MAX} 枚。今 {uploadedCount} 枚）
           </legend>
-          <div style={{ display: "flex", flexWrap: "wrap", gap: "8px", margin: "8px 0" }}>
-            {photos.map((p, i) => (
-              <div key={p.key} style={{ width: "96px", textAlign: "center", fontSize: "12px" }}>
-                <img
-                  src={p.previewUrl}
-                  alt={`写真 ${i + 1}`}
-                  style={{ width: "96px", height: "96px", objectFit: "cover", opacity: p.url ? 1 : 0.5 }}
-                />
-                {p.error !== null ? (
-                  <div style={{ color: "crimson" }}>{p.error}</div>
-                ) : p.url === null ? (
-                  <div>アップロード中…</div>
-                ) : null}
-                <button type="button" onClick={() => removePhoto(p.key)}>
-                  消す
-                </button>
-              </div>
-            ))}
-          </div>
           {photos.length < IMAGES_MAX && (
-            <label>
-              写真を選ぶ
-              <input
-                type="file"
-                accept="image/jpeg,image/png"
-                multiple
-                onChange={handlePhotoSelect}
-                style={{ display: "block" }}
-              />
-            </label>
+            <div className="dropzone">
+              <label className="lf-photo-pick">
+                写真を選ぶ
+                <input type="file" accept="image/jpeg,image/png" multiple onChange={handlePhotoSelect} />
+              </label>
+            </div>
+          )}
+          {photos.length > 0 && (
+            <ul className="lf-photos">
+              {photos.map((p, i) => (
+                <li key={p.key} className="lf-photo">
+                  <img
+                    src={p.previewUrl}
+                    alt={`写真 ${i + 1}`}
+                    className={p.url ? "photo photo-cover lf-photo-img" : "photo photo-cover lf-photo-img is-uploading"}
+                  />
+                  {p.error !== null ? (
+                    <div className="error-text lf-photo-status">{p.error}</div>
+                  ) : p.url === null ? (
+                    <div className="note lf-photo-status">アップロード中…</div>
+                  ) : null}
+                  <button type="button" onClick={() => removePhoto(p.key)} className="btn btn-plain btn-sm lf-photo-remove">
+                    消す
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
         </fieldset>
 
         {/* 購入年度 */}
-        <label>
-          購入年度（西暦）
+        <label className="field">
+          <span className="field-label">購入年度（西暦）</span>
           <input
             type="number"
             inputMode="numeric"
@@ -441,24 +436,19 @@ function ListingForm({
             max={currentYear}
             required
             placeholder="2023"
+            className="input num lf-year"
             value={purchaseYear}
             onChange={(e) => setPurchaseYear(e.target.value)}
-            style={{ display: "block", width: "100%" }}
           />
         </label>
 
         {/* 用途: モデルありは表示だけ、「その他」は1つ選ぶ */}
         {model !== null ? (
-          <p style={{ margin: 0 }}>用途: {model.purpose_names.length > 0 ? model.purpose_names.join("・") : "なし"}</p>
+          <p className="text lf-purpose">用途: {model.purpose_names.length > 0 ? model.purpose_names.join("・") : "なし"}</p>
         ) : (
-          <label>
-            用途
-            <select
-              required
-              value={purposeId}
-              onChange={(e) => setPurposeId(e.target.value)}
-              style={{ display: "block", width: "100%" }}
-            >
+          <label className="field">
+            <span className="field-label">用途</span>
+            <select required className="select" value={purposeId} onChange={(e) => setPurposeId(e.target.value)}>
               <option value="">選んでください</option>
               {purposes.map((p) => (
                 <option key={p.purpose_id} value={p.purpose_id}>
@@ -470,9 +460,9 @@ function ListingForm({
         )}
 
         {/* 価格 */}
-        <div>
-          <label>
-            価格（円）
+        <div className="field">
+          <label className="field">
+            <span className="field-label">価格（円）</span>
             <input
               type="number"
               inputMode="numeric"
@@ -480,51 +470,55 @@ function ListingForm({
               min="1"
               required
               placeholder="9000"
+              className="input num lf-price"
               value={price}
               onChange={(e) => setPrice(e.target.value)}
-              style={{ display: "block", width: "100%" }}
             />
           </label>
-          <p style={{ margin: "4px 0 0" }} aria-live="polite">
+          <div aria-live="polite" className="lf-predict">
             {predicting ? (
-              "予測価格を計算中…"
+              <p className="note">予測価格を計算中…</p>
             ) : predicted !== null ? (
-              <>
-                予測価格: <strong>{predicted.toLocaleString()} 円</strong>{" "}
+              <div className="notice notice-good lf-predict-box">
+                <p className="num">
+                  予測価格: <strong>{predicted.toLocaleString()} 円</strong>
+                </p>
                 {price !== String(predicted) && (
-                  <button type="button" onClick={() => setPrice(String(predicted))}>
+                  <button type="button" onClick={() => setPrice(String(predicted))} className="btn btn-sm lf-predict-apply">
                     この価格にする
                   </button>
                 )}
-              </>
+              </div>
             ) : predictError !== null ? (
-              <span style={{ color: "crimson" }}>予測価格を出せませんでした（{predictError}）</span>
+              <p className="error-text">予測価格を出せませんでした（{predictError}）</p>
             ) : (
-              "表記サイズと状態を選ぶと、予測価格を出します"
+              <p className="note">表記サイズと状態を選ぶと、予測価格を出します</p>
             )}
-          </p>
+          </div>
         </div>
 
         {/* 説明文 */}
-        <label>
-          説明文（任意）
+        <label className="field">
+          <span className="field-label">説明文（任意）</span>
           <textarea
             rows={4}
             placeholder="使った回数・気になるところなど"
+            className="input lf-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            style={{ display: "block", width: "100%" }}
           />
         </label>
 
-        {error !== null && (
-          <p role="alert" style={{ color: "crimson", margin: 0 }}>
-            {error}
-          </p>
-        )}
-        <button type="submit" disabled={submitting}>
-          {submitting ? submittingLabel : submitLabel}
-        </button>
+        <div className="form-submit">
+          {error !== null && (
+            <p role="alert" className="error-box">
+              {error}
+            </p>
+          )}
+          <button type="submit" disabled={submitting} className="btn btn-primary btn-lg btn-block">
+            {submitting ? submittingLabel : submitLabel}
+          </button>
+        </div>
       </form>
     </>
   );
