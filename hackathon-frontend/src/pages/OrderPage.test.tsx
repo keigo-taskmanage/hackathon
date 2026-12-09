@@ -62,7 +62,6 @@ function renderPage(path = "/orders/900") {
 beforeEach(() => {
   jest.resetAllMocks();
   mockAuth.currentUser = { uid: "u1" };
-  jest.spyOn(window, "confirm").mockReturnValue(true);
 });
 
 afterEach(() => {
@@ -92,16 +91,22 @@ test("売り手・購入済みなら「発送した」を押すと A-43 を呼�
   mockShipOrder.mockResolvedValue({ ...base, my_role: "seller", status: "shipped", shipped_at: "2026-12-03T01:00:00Z" });
   renderPage();
   await userEvent.click(await screen.findByRole("button", { name: "発送した" }));
+  // 確認の小窓で「はい」を押す
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "はい" }));
   expect(mockShipOrder).toHaveBeenCalledWith(900);
   expect(await screen.findByText("買い手の受け取りを待っています")).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "発送した" })).not.toBeInTheDocument();
 });
 
 test("確認でキャンセルしたら A-43 を呼ばない", async () => {
-  (window.confirm as jest.Mock).mockReturnValue(false);
   mockGetOrder.mockResolvedValue({ ...base, my_role: "seller" });
   renderPage();
   await userEvent.click(await screen.findByRole("button", { name: "発送した" }));
+  // 確認の小窓に「取り消せません」と出る
+  const dialog = screen.getByRole("dialog");
+  expect(dialog).toHaveTextContent("取り消せません");
+  await userEvent.click(within(dialog).getByRole("button", { name: "キャンセル" }));
+  expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(mockShipOrder).not.toHaveBeenCalled();
 });
 
@@ -110,6 +115,8 @@ test("買い手・発送済みなら「受け取った」を押すと A-44 を�
   mockDeliverOrder.mockResolvedValue({ ...base, status: "delivered", delivered_at: "2026-12-04T01:00:00Z" });
   renderPage();
   await userEvent.click(await screen.findByRole("button", { name: "受け取った" }));
+  // 確認の小窓で「はい」を押す
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "はい" }));
   expect(mockDeliverOrder).toHaveBeenCalledWith(900);
   expect(await screen.findByText("フィット報告をお願いします")).toBeInTheDocument();
 });
@@ -163,6 +170,7 @@ test("状態がずれていたら（409）、説明を出して最新の取引�
   mockShipOrder.mockRejectedValue(new ApiError(409, "INVALID_ORDER_STATUS", "順番が違います"));
   renderPage();
   await userEvent.click(await screen.findByRole("button", { name: "発送した" }));
+  await userEvent.click(within(screen.getByRole("dialog")).getByRole("button", { name: "はい" }));
   expect(await screen.findByText("取引の状態が変わっていました。最新の状態を表示しています")).toBeInTheDocument();
   expect(await screen.findByText("買い手の受け取りを待っています")).toBeInTheDocument();
   expect(mockGetOrder).toHaveBeenCalledTimes(2);

@@ -17,6 +17,7 @@ import { getPurposes } from "../api/masters";
 import { getListing, getModel, ListingDetailResponse, ModelDetailResponse } from "../api/search";
 import { deleteListing, updateListing } from "../api/listings";
 import ListingForm, { ListingFormValues } from "../components/ListingForm";
+import { BackLink, Loading, Page } from "../components/ui";
 
 function ListingEditPage() {
   const navigate = useNavigate();
@@ -88,14 +89,20 @@ function ListingEditPage() {
 
   if (loadError !== null) {
     return (
-      <div style={pageStyle}>
-        <p role="alert">{loadError}</p>
-        <Link to="/mypage">マイページへ戻る</Link>
-      </div>
+      <Page width="form">
+        <p role="alert" className="error-box">
+          {loadError}
+        </p>
+        <BackLink to="/mypage">マイページへ戻る</BackLink>
+      </Page>
     );
   }
   if (listing === null) {
-    return <p style={{ textAlign: "center" }}>読み込み中…</p>;
+    return (
+      <Page width="form">
+        <Loading />
+      </Page>
+    );
   }
 
   // 編集できない出品（docs/03 S-15: 出品中のときだけ開ける）
@@ -109,11 +116,19 @@ function ListingEditPage() {
           : null;
   if (blockedReason !== null) {
     return (
-      <div style={pageStyle}>
-        <p role="alert">{blockedReason}</p>
-        {listing.status !== "deleted" && <Link to={`/listings/${listing.listing_id}`}>出品詳細を見る</Link>}{" "}
-        <Link to="/mypage">マイページへ戻る</Link>
-      </div>
+      <Page width="form">
+        <p role="alert" className="notice notice-closed">
+          {blockedReason}
+        </p>
+        <div className="edit-blocked-links">
+          {listing.status !== "deleted" && (
+            <Link to={`/listings/${listing.listing_id}`} className="link">
+              出品詳細を見る
+            </Link>
+          )}
+          <BackLink to="/mypage">マイページへ戻る</BackLink>
+        </div>
+      </Page>
     );
   }
 
@@ -152,41 +167,41 @@ function ListingEditPage() {
   };
 
   return (
-    <div style={{ maxWidth: "480px", margin: "32px auto", padding: "0 16px" }}>
-      <h1>出品の編集</h1>
-      <ListingForm
-        model={model}
-        other={isOther ? { brand_name: listing.brand_name, model_name: listing.model_name } : null}
-        sizeTagImageUrl={sizeTagImageUrl}
-        initial={{
-          size_label: listing.size_label,
-          condition_rank: listing.condition_rank,
-          image_urls: imageUrls,
-          purchase_year: listing.purchase_year,
-          other_purpose_id: otherPurposeId,
-          price: listing.price,
-          description: listing.description,
-        }}
-        submitLabel="変更を保存する"
-        submittingLabel="保存中…"
-        onSubmit={handleSubmit}
-      />
+    <Page width="form">
+      <div className="panel form-panel">
+        <h1 className="h1 mb-0">出品の編集</h1>
+        <ListingForm
+          model={model}
+          other={isOther ? { brand_name: listing.brand_name, model_name: listing.model_name } : null}
+          sizeTagImageUrl={sizeTagImageUrl}
+          initial={{
+            size_label: listing.size_label,
+            condition_rank: listing.condition_rank,
+            image_urls: imageUrls,
+            purchase_year: listing.purchase_year,
+            other_purpose_id: otherPurposeId,
+            price: listing.price,
+            description: listing.description,
+          }}
+          submitLabel="変更を保存する"
+          submittingLabel="保存中…"
+          onSubmit={handleSubmit}
+        />
 
-      <hr style={{ margin: "32px 0 16px" }} />
-      {deleteError !== null && (
-        <p role="alert" style={{ color: "crimson" }}>
-          {deleteError}
-        </p>
-      )}
-      <button type="button" onClick={handleDelete} disabled={deleting} style={deleteButtonStyle}>
-        {deleting ? "削除中…" : "この出品を削除する"}
-      </button>
-    </div>
+        {/* 削除（S-15 だけ）。区切り線の下に置く */}
+        <div className="edit-danger-zone">
+          {deleteError !== null && (
+            <p role="alert" className="error-box">
+              {deleteError}
+            </p>
+          )}
+          <button type="button" onClick={handleDelete} disabled={deleting} className="btn btn-danger btn-block edit-delete">
+            {deleting ? "削除中…" : "この出品を削除する"}
+          </button>
+        </div>
+      </div>
+    </Page>
   );
 }
-
-// 見た目（*.css は front 共通の担当なので、このページだけの見た目はここに書く）
-const pageStyle = { maxWidth: "480px", margin: "32px auto", padding: "0 16px", textAlign: "center" as const };
-const deleteButtonStyle = { color: "crimson", background: "none", border: "1px solid crimson", padding: "8px 16px", borderRadius: "4px" };
 
 export default ListingEditPage;

@@ -24,6 +24,7 @@ import {
   OrderStatus,
   shipOrder,
 } from "../api/orders";
+import { BackLink, Loading, NoPhoto, Page } from "../components/ui";
 
 // フィット報告の5段階と、画面に出す言葉（docs/03 S-11、docs/05 1.6）
 export const FIT_OPTIONS: { value: FitValue; label: string }[] = [
@@ -133,14 +134,29 @@ function OrderPage() {
     }
   }
 
+  // 「発送した」「受け取った」を押したときの確認の小窓（docs/11 S11-06）
+  // 前は window.confirm だった。動きは同じ: 「取り消せません」と出して、「はい」なら送る
+  const [confirming, setConfirming] = useState<{ message: string; run: () => Promise<OrderDetailResponse> } | null>(null);
+
   function handleShip() {
-    if (!window.confirm("発送したことを買い手に知らせます。よろしいですか？（取り消せません）")) return;
-    runAction(() => shipOrder(id));
+    setConfirming({
+      message: "発送したことを買い手に知らせます。よろしいですか？（取り消せません）",
+      run: () => shipOrder(id),
+    });
   }
 
   function handleDeliver() {
-    if (!window.confirm("受け取ったことを売り手に知らせます。よろしいですか？（取り消せません）")) return;
-    runAction(() => deliverOrder(id));
+    setConfirming({
+      message: "受け取ったことを売り手に知らせます。よろしいですか？（取り消せません）",
+      run: () => deliverOrder(id),
+    });
+  }
+
+  function handleConfirm() {
+    if (confirming === null) return;
+    const { run } = confirming;
+    setConfirming(null);
+    runAction(run);
   }
 
   function handleFitReport(length_fit: FitValue, width_fit: FitValue) {
@@ -153,64 +169,109 @@ function OrderPage() {
 
   if (loadError !== null) {
     return (
-      <div style={pageStyle}>
-        <p role="alert">{loadError}</p>
-        <Link to="/mypage">マイページへ戻る</Link>
-      </div>
+      <Page width="form">
+        <p role="alert" className="error-box">
+          {loadError}
+        </p>
+        <BackLink to="/mypage">マイページへ戻る</BackLink>
+      </Page>
     );
   }
   if (order === null) {
     return (
-      <div style={pageStyle}>
-        <p>読み込み中…</p>
-      </div>
+      <Page width="form">
+        <Loading />
+      </Page>
     );
   }
 
+  const isBuyer = order.my_role === "buyer";
+
   return (
-    <div style={pageStyle}>
-      <h1 style={{ marginBottom: "4px" }}>取引画面</h1>
-      <p style={{ margin: 0, color: "#666" }}>
-        あなたは<strong>{order.my_role === "buyer" ? "買い手" : "売り手"}</strong>です（取引番号 {order.order_id}）
-      </p>
+    <Page width="form">
+      <div className="order-cards">
+        {/* 1. 見出しと商品 */}
+        <section className="panel order-card">
+          <h1 className="h1 mb-0">取引画面</h1>
+          <p className="note">
+            あなたは<strong>{isBuyer ? "買い手" : "売り手"}</strong>です（取引番号 {order.order_id}）
+          </p>
+          <div className="order-item">
+            {order.thumbnail_url !== null ? (
+              <img src={order.thumbnail_url} alt="商品の写真" className="photo photo-cover order-thumb" />
+            ) : (
+              <NoPhoto label="写真なし" className="order-thumb" />
+            )}
+            <div className="order-item-body">
+              <p className="note">{order.brand_name}</p>
+              <p className="order-item-name">
+                {/* 出品詳細（S-04）。売れた後も中身を見られる（docs/05 A-23） */}
+                <Link to={`/listings/${order.listing_id}`} className="link">
+                  {order.model_name}
+                </Link>
+              </p>
+              <p className="note">
+                サイズ {order.size_label} ／ 状態 {order.condition_rank}
+              </p>
+              <p className="order-item-price num">¥{order.price.toLocaleString()}</p>
+            </div>
+          </div>
+        </section>
 
-      {/* 商品 */}
-      <section style={{ display: "flex", gap: "16px", alignItems: "flex-start", margin: "16px 0" }}>
-        {order.thumbnail_url !== null ? (
-          <img src={order.thumbnail_url} alt="商品の写真" style={thumbStyle} />
-        ) : (
-          <div style={{ ...thumbStyle, background: "#eee", display: "flex", alignItems: "center", justifyContent: "center", color: "#888" }}>写真なし</div>
+        {/* 2. 取引の流れ */}
+        <section className="panel order-card">
+          <h2 className="h2 mt-0">取引の状態</h2>
+          <Steps order={order} />
+        </section>
+
+        {/* 3. あなたがすること */}
+        <section className="panel order-card">
+          <h2 className="h2 mt-0">あなたがすること</h2>
+          {actionError !== null && (
+            <p role="alert" className="error-box">
+              {actionError}
+            </p>
+          )}
+          <ActionArea order={order} busy={busy} onShip={handleShip} onDeliver={handleDeliver} />
+        </section>
+
+        {/* 4. フィット報告（到着済みの後、買い手だけ） */}
+        {order.status === "delivered" && isBuyer && (
+          <section className="panel order-card">
+            {order.fit_report !== null ? (
+              <FitReportResult lengthFit={order.fit_report.length_fit} widthFit={order.fit_report.width_fit} />
+            ) : (
+              <FitReportForm busy={busy} onSubmit={handleFitReport} />
+            )}
+          </section>
         )}
-        <div>
-          <p style={{ margin: 0, color: "#666" }}>{order.brand_name}</p>
-          <p style={{ margin: "4px 0", fontWeight: "bold", fontSize: "1.2em" }}>
-            {/* 出品詳細（S-04）。売れた後も中身を見られる（docs/05 A-23） */}
-            <Link to={`/listings/${order.listing_id}`}>{order.model_name}</Link>
-          </p>
-          <p style={{ margin: 0 }}>
-            サイズ {order.size_label} ／ 状態 {order.condition_rank}
-          </p>
-          <p style={{ margin: "4px 0", fontSize: "1.3em", fontWeight: "bold" }}>¥{order.price.toLocaleString()}</p>
+      </div>
+
+      {/* 確認の小窓 */}
+      {confirming !== null && (
+        <div className="modal-overlay" onClick={() => setConfirming(null)}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="order-confirm-message"
+            className="modal"
+            onClick={(e) => e.stopPropagation()} // 小窓の中を押しても閉じない
+          >
+            <p id="order-confirm-message" className="text">
+              {confirming.message}
+            </p>
+            <div className="order-confirm-actions">
+              <button type="button" className="btn btn-plain" onClick={() => setConfirming(null)}>
+                キャンセル
+              </button>
+              <button type="button" className="btn btn-primary" onClick={handleConfirm} autoFocus>
+                はい
+              </button>
+            </div>
+          </div>
         </div>
-      </section>
-
-      {/* 取引の流れ */}
-      <section>
-        <h2>取引の状態</h2>
-        <Steps order={order} />
-      </section>
-
-      {/* あなたがすること */}
-      <section>
-        <h2>あなたがすること</h2>
-        {actionError !== null && (
-          <p role="alert" style={errorStyle}>
-            {actionError}
-          </p>
-        )}
-        <ActionArea order={order} busy={busy} onShip={handleShip} onDeliver={handleDeliver} onFitReport={handleFitReport} />
-      </section>
-    </div>
+      )}
+    </Page>
   );
 }
 
@@ -223,7 +284,7 @@ function Steps({ order }: { order: OrderDetailResponse }) {
     delivered: order.delivered_at,
   };
   return (
-    <ol style={{ listStyle: "none", padding: 0, display: "flex", gap: "8px" }}>
+    <ol className="order-steps">
       {STEPS.map((step, i) => {
         const done = i <= current;
         const time = times[step.status];
@@ -231,18 +292,13 @@ function Steps({ order }: { order: OrderDetailResponse }) {
           <li
             key={step.status}
             aria-current={i === current ? "step" : undefined}
-            style={{
-              flex: 1,
-              padding: "8px",
-              borderRadius: "8px",
-              textAlign: "center",
-              background: done ? "#e8f5e9" : "#f5f5f5",
-              border: `2px solid ${i === current ? "#4caf50" : "transparent"}`,
-              color: done ? "#222" : "#999",
-            }}
+            className={done ? "order-step is-done" : "order-step"}
           >
-            <div style={{ fontWeight: "bold" }}>{step.label}</div>
-            <div style={{ fontSize: "0.8em" }}>{time !== null ? formatDateTime(time) : "—"}</div>
+            <span className="order-step-dot" aria-hidden="true" />
+            <div className="order-step-text">
+              <div className="order-step-label">{step.label}</div>
+              <div className="order-step-time num">{time !== null ? formatDateTime(time) : "—"}</div>
+            </div>
           </li>
         );
       })}
@@ -250,19 +306,17 @@ function Steps({ order }: { order: OrderDetailResponse }) {
   );
 }
 
-// 役割と状態ごとのボタン・案内（ファイルの先頭の表のとおり）
+// 役割と状態ごとのボタン・案内（ファイルの先頭の表のとおり）。フィット報告は別のカード
 function ActionArea({
   order,
   busy,
   onShip,
   onDeliver,
-  onFitReport,
 }: {
   order: OrderDetailResponse;
   busy: boolean;
   onShip: () => void;
   onDeliver: () => void;
-  onFitReport: (length: FitValue, width: FitValue) => void;
 }) {
   const isBuyer = order.my_role === "buyer";
 
@@ -271,8 +325,8 @@ function ActionArea({
       <Notice>売り手の発送を待っています</Notice>
     ) : (
       <div>
-        <p>商品を発送したら、ボタンを押して買い手に知らせてください。</p>
-        <button type="button" onClick={onShip} disabled={busy} style={buttonStyle}>
+        <p className="text">商品を発送したら、ボタンを押して買い手に知らせてください。</p>
+        <button type="button" onClick={onShip} disabled={busy} className="btn btn-primary order-action-button">
           {busy ? "送信中…" : "発送した"}
         </button>
       </div>
@@ -282,8 +336,8 @@ function ActionArea({
   if (order.status === "shipped") {
     return isBuyer ? (
       <div>
-        <p>商品が届いたら、ボタンを押して売り手に知らせてください。</p>
-        <button type="button" onClick={onDeliver} disabled={busy} style={buttonStyle}>
+        <p className="text">商品が届いたら、ボタンを押して売り手に知らせてください。</p>
+        <button type="button" onClick={onDeliver} disabled={busy} className="btn btn-primary order-action-button">
           {busy ? "送信中…" : "受け取った"}
         </button>
       </div>
@@ -292,18 +346,8 @@ function ActionArea({
     );
   }
 
-  // 到着済み: 取引は終わり。買い手にはフィット報告を出す
-  return (
-    <div>
-      <Notice>取引が完了しました</Notice>
-      {isBuyer &&
-        (order.fit_report !== null ? (
-          <FitReportResult lengthFit={order.fit_report.length_fit} widthFit={order.fit_report.width_fit} />
-        ) : (
-          <FitReportForm busy={busy} onSubmit={onFitReport} />
-        ))}
-    </div>
-  );
+  // 到着済み: 取引は終わり
+  return <Notice>取引が完了しました</Notice>;
 }
 
 // フィット報告の入力（長さ・幅をそれぞれ5段階から選ぶ）。送らずに画面を閉じれば、スキップしたことになる
@@ -313,19 +357,26 @@ function FitReportForm({ busy, onSubmit }: { busy: boolean; onSubmit: (length: F
 
   return (
     <form
-      style={fitBoxStyle}
       onSubmit={(e) => {
         e.preventDefault();
         if (lengthFit !== null && widthFit !== null) onSubmit(lengthFit, widthFit);
       }}
     >
-      <p style={{ margin: "0 0 4px", fontWeight: "bold" }}>フィット報告をお願いします</p>
-      <p style={{ margin: "0 0 12px", fontSize: "0.9em", color: "#555" }}>
-        履いてみたサイズ感を教えてください。ほかの人のサイズ選びに役立ちます。報告は1回だけで、あとから変えられません。今でなくても、この画面からいつでも報告できます。
-      </p>
-      <FitChoice name="length_fit" legend="長さ" value={lengthFit} onChange={setLengthFit} />
-      <FitChoice name="width_fit" legend="幅" value={widthFit} onChange={setWidthFit} />
-      <button type="submit" disabled={busy || lengthFit === null || widthFit === null} style={buttonStyle}>
+      <div className="notice notice-good">
+        <p>フィット報告をお願いします</p>
+        <p className="notice-sub">
+          履いてみたサイズ感を教えてください。ほかの人のサイズ選びに役立ちます。報告は1回だけで、あとから変えられません。今でなくても、この画面からいつでも報告できます。
+        </p>
+      </div>
+      <div className="order-fit-groups">
+        <FitChoice name="length_fit" legend="長さ" value={lengthFit} onChange={setLengthFit} />
+        <FitChoice name="width_fit" legend="幅" value={widthFit} onChange={setWidthFit} />
+      </div>
+      <button
+        type="submit"
+        disabled={busy || lengthFit === null || widthFit === null}
+        className="btn btn-primary order-fit-submit"
+      >
         {busy ? "送信中…" : "報告する"}
       </button>
     </form>
@@ -345,12 +396,13 @@ function FitChoice({
   onChange: (v: FitValue) => void;
 }) {
   return (
-    <fieldset style={{ border: "none", padding: 0, margin: "0 0 12px" }}>
-      <legend style={{ fontWeight: "bold", marginBottom: "4px" }}>{legend}</legend>
-      <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
+    <fieldset className="form-fieldset">
+      <legend className="field-label">{legend}</legend>
+      <div className="order-fit-options">
         {FIT_OPTIONS.map((o) => (
-          <label key={o.value} style={{ cursor: "pointer" }}>
-            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} /> {o.label}
+          <label key={o.value} className="choice choice-button">
+            <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} />
+            {o.label}
           </label>
         ))}
       </div>
@@ -361,9 +413,9 @@ function FitChoice({
 // 報告した内容（変更はできない）
 function FitReportResult({ lengthFit, widthFit }: { lengthFit: FitValue; widthFit: FitValue }) {
   return (
-    <div style={fitBoxStyle}>
-      <p style={{ margin: "0 0 8px", fontWeight: "bold" }}>フィット報告ありがとうございました</p>
-      <p style={{ margin: 0 }}>
+    <div className="notice notice-good">
+      <p>フィット報告ありがとうございました</p>
+      <p className="notice-sub order-fit-result">
         長さ: <strong>{fitLabel(lengthFit)}</strong> ／ 幅: <strong>{fitLabel(widthFit)}</strong>
       </p>
     </div>
@@ -371,7 +423,7 @@ function FitReportResult({ lengthFit, widthFit }: { lengthFit: FitValue; widthFi
 }
 
 function Notice({ children }: { children: ReactNode }) {
-  return <p style={noticeStyle}>{children}</p>;
+  return <p className="notice notice-closed">{children}</p>;
 }
 
 // 開いたときの失敗の説明
@@ -406,13 +458,5 @@ function formatDateTime(iso: string) {
     minute: "2-digit",
   });
 }
-
-// 見た目（*.css は front 共通の担当なので、このページだけの見た目はここに書く）
-const pageStyle = { maxWidth: "800px", margin: "0 auto", padding: "16px", textAlign: "left" as const };
-const thumbStyle = { width: 120, height: 120, objectFit: "cover" as const, borderRadius: "8px", flexShrink: 0 };
-const buttonStyle = { padding: "12px 32px", background: "#e53935", color: "#fff", border: "none", borderRadius: "8px", fontWeight: "bold" as const, cursor: "pointer" };
-const noticeStyle = { display: "inline-block", background: "#eee", color: "#555", padding: "12px 24px", borderRadius: "8px", fontWeight: "bold" as const, margin: "0 0 12px" };
-const fitBoxStyle = { border: "2px solid #ff9800", background: "#fff8e1", borderRadius: "8px", padding: "16px", margin: "8px 0" };
-const errorStyle = { color: "#c62828", background: "#ffebee", padding: "8px 12px", borderRadius: "8px" };
 
 export default OrderPage;

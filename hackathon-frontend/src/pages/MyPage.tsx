@@ -24,6 +24,7 @@ import {
   UserResponse,
 } from "../api/users";
 import { getMyListings, getMyOrders, MyListingItem, MyListingsResponse, MyOrdersResponse, OrderStatus } from "../api/mypage";
+import { ErrorMessage, Loading, NoPhoto, Page } from "../components/ui";
 
 // 各欄の読み込みの状態。まだなら null、失敗したら { error: 説明 }
 type Loaded<T> = { data: T } | { error: string } | null;
@@ -110,72 +111,89 @@ function MyPage() {
 
   if (me === null) {
     return (
-      <div style={pageStyle}>
-        <p>読み込み中…</p>
-      </div>
+      <Page width="wide">
+        <Loading />
+      </Page>
     );
   }
   if ("error" in me) {
     return (
-      <div style={pageStyle}>
-        <p role="alert">{me.error}</p>
-      </div>
+      <Page width="wide">
+        <ErrorMessage>{me.error}</ErrorMessage>
+      </Page>
     );
   }
 
   return (
-    <div style={pageStyle}>
-      <h1 style={{ marginBottom: "4px" }}>マイページ</h1>
-      <p style={{ margin: 0, color: "#666" }}>
-        <strong style={{ color: "#222", fontSize: "1.2em" }}>{me.data.nickname}</strong> さん
+    <Page width="wide">
+      <h1 className="h1 mb-0">マイページ</h1>
+      <p className="mypage-user">
+        <strong className="mypage-nickname">{me.data.nickname}</strong> さん
       </p>
 
-      <Section title="足の情報">
-        <FootInfo foot={foot} />
-        <Link to="/mypage/foot-profile" style={linkButtonStyle}>
-          足の情報を編集
-        </Link>
-      </Section>
+      <div className="mypage-sections">
+        <Section
+          title="足の情報"
+          action={
+            <Link to="/mypage/foot-profile" className="btn btn-secondary btn-sm">
+              足の情報を編集
+            </Link>
+          }
+        >
+          <FootInfo foot={foot} />
+        </Section>
 
-      <Section title="出品した商品">
-        <ListingsArea listings={listings} />
-      </Section>
+        <Section title="出品した商品">
+          <ListingsArea listings={listings} />
+        </Section>
 
-      <Section title="購入した商品">
-        <OrdersArea orders={orders} />
-      </Section>
-    </div>
+        <Section title="購入した商品">
+          <OrdersArea orders={orders} />
+        </Section>
+      </div>
+    </Page>
   );
 }
 
 function FootInfo({ foot }: { foot: Loaded<FootData> }) {
-  if (foot === null) return <p>読み込み中…</p>;
+  if (foot === null) return <Loading />;
   if ("error" in foot) return <ErrorText>{foot.error}</ErrorText>;
   const { profile, shoes } = foot.data;
   // A-03 は未登録でも 404 にならず、値が null で返る（docs/05 3章）
   if (profile.foot_length === null) {
-    return <p>足の情報がまだ登録されていません。登録すると、合うサイズで絞り込めます。</p>;
+    return <p className="text text-secondary">足の情報がまだ登録されていません。登録すると、合うサイズで絞り込めます。</p>;
   }
   return (
-    <dl style={dlStyle}>
-      <dt>足長</dt>
-      <dd style={{ margin: 0 }}>{profile.foot_length} cm</dd>
-      <dt>足幅</dt>
-      <dd style={{ margin: 0 }}>{profile.foot_width !== null ? FOOT_WIDTH_LABELS[profile.foot_width] : "—"}</dd>
-      <dt>普段の靴</dt>
-      <dd style={{ margin: 0 }}>{shoes.length > 0 ? shoes.map((s) => `${s.brand_name} ${s.size_label}`).join("、") : "—"}</dd>
-    </dl>
+    <table className="table mypage-foot-table">
+      <tbody>
+        <tr>
+          <th>足長</th>
+          <td>{profile.foot_length} cm</td>
+        </tr>
+        <tr>
+          <th>足幅</th>
+          <td>{profile.foot_width !== null ? FOOT_WIDTH_LABELS[profile.foot_width] : "—"}</td>
+        </tr>
+        <tr>
+          <th>普段の靴</th>
+          <td>{shoes.length > 0 ? shoes.map((s) => `${s.brand_name} ${s.size_label}`).join("、") : "—"}</td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
 function ListingsArea({ listings }: { listings: Loaded<MyListingsResponse> }) {
-  if (listings === null) return <p>読み込み中…</p>;
+  if (listings === null) return <Loading />;
   if ("error" in listings) return <ErrorText>{listings.error}</ErrorText>;
   const { total, items } = listings.data;
   if (items.length === 0) {
     return (
-      <p>
-        まだ出品していません。<Link to="/sell">出品する</Link>
+      <p className="text text-secondary text-center mypage-empty">
+        まだ出品していません。
+        <Link to="/sell" className="link">
+          出品する
+        </Link>
       </p>
     );
   }
@@ -188,7 +206,12 @@ function ListingsArea({ listings }: { listings: Loaded<MyListingsResponse> }) {
             key={item.listing_id}
             item={item}
             badge="出品中"
-            action={<Link to={`/listings/${item.listing_id}/edit`}>編集する</Link>}
+            tone="strong"
+            action={
+              <Link to={`/listings/${item.listing_id}/edit`} className="link">
+                編集する
+              </Link>
+            }
           />
         ))}
       </SubList>
@@ -198,7 +221,14 @@ function ListingsArea({ listings }: { listings: Loaded<MyListingsResponse> }) {
             key={item.listing_id}
             item={item}
             badge={item.order_status !== null ? ORDER_STATUS_LABELS[item.order_status] : "取引中"}
-            action={item.order_id !== null && <Link to={`/orders/${item.order_id}`}>取引画面へ</Link>}
+            tone="warn"
+            action={
+              item.order_id !== null && (
+                <Link to={`/orders/${item.order_id}`} className="link">
+                  取引画面へ
+                </Link>
+              )
+            }
           />
         ))}
       </SubList>
@@ -208,7 +238,14 @@ function ListingsArea({ listings }: { listings: Loaded<MyListingsResponse> }) {
             key={item.listing_id}
             item={item}
             badge="売れた"
-            action={item.order_id !== null && <Link to={`/orders/${item.order_id}`}>取引画面へ</Link>}
+            tone="closed"
+            action={
+              item.order_id !== null && (
+                <Link to={`/orders/${item.order_id}`} className="link">
+                  取引画面へ
+                </Link>
+              )
+            }
           />
         ))}
       </SubList>
@@ -218,20 +255,26 @@ function ListingsArea({ listings }: { listings: Loaded<MyListingsResponse> }) {
 }
 
 function OrdersArea({ orders }: { orders: Loaded<MyOrdersResponse> }) {
-  if (orders === null) return <p>読み込み中…</p>;
+  if (orders === null) return <Loading />;
   if ("error" in orders) return <ErrorText>{orders.error}</ErrorText>;
   const { total, items } = orders.data;
-  if (items.length === 0) return <p>まだ購入した商品はありません。</p>;
+  if (items.length === 0) return <p className="text text-secondary text-center mypage-empty">まだ購入した商品はありません。</p>;
   return (
     <div>
-      <ul style={listStyle}>
+      <ul className="list">
         {items.map((item) => (
           <ItemRow
             key={item.order_id}
             item={item}
             badge={ORDER_STATUS_LABELS[item.order_status]}
+            // 到着済みは終わった取引なので灰色、それ以外は進行中なので注意の色
+            tone={item.order_status === "delivered" ? "closed" : "warn"}
             note={`購入日 ${formatDate(item.purchased_at)}`}
-            action={<Link to={`/orders/${item.order_id}`}>取引画面へ</Link>}
+            action={
+              <Link to={`/orders/${item.order_id}`} className="link">
+                取引画面へ
+              </Link>
+            }
           />
         ))}
       </ul>
@@ -243,44 +286,49 @@ function OrdersArea({ orders }: { orders: Loaded<MyOrdersResponse> }) {
 // 「出品中」などの小見出しと、その下の一覧。0件なら「なし」
 function SubList({ title, count, children }: { title: string; count: number; children: ReactNode }) {
   return (
-    <div style={{ marginBottom: "16px" }}>
-      <h3 style={{ margin: "8px 0" }}>
+    <div className="mypage-sublist">
+      <h3 className="h3 num">
         {title}（{count}件）
       </h3>
-      {count === 0 ? <p style={{ color: "#888", margin: 0 }}>なし</p> : <ul style={listStyle}>{children}</ul>}
+      {count === 0 ? <p className="note note-muted">なし</p> : <ul className="list">{children}</ul>}
     </div>
   );
 }
 
 // 商品1件分の行（写真・名前・サイズ・価格・状態・ボタン）
+// tone はタグの色: strong（出品中）/ warn（取引中）/ closed（売れた・到着済み）（docs/11 S10-06）
 function ItemRow({
   item,
   badge,
+  tone,
   note,
   action,
 }: {
   item: { brand_name: string; model_name: string; size_label: string; price: number; thumbnail_url: string | null };
   badge: string;
+  tone: "strong" | "warn" | "closed";
   note?: string;
   action: ReactNode;
 }) {
   return (
-    <li style={rowStyle}>
+    <li className="list-row mypage-row">
       {item.thumbnail_url !== null ? (
-        <img src={item.thumbnail_url} alt="商品の写真" style={thumbStyle} />
+        <img src={item.thumbnail_url} alt="商品の写真" className="photo photo-cover mypage-thumb" />
       ) : (
-        <div style={{ ...thumbStyle, ...noThumbStyle }}>写真なし</div>
+        <NoPhoto label="写真なし" className="mypage-thumb" />
       )}
-      <div style={{ flex: 1 }}>
-        <div style={{ color: "#666", fontSize: "0.85em" }}>{item.brand_name}</div>
-        <div style={{ fontWeight: "bold" }}>{item.model_name}</div>
-        <div style={{ fontSize: "0.9em" }}>
+      <div className="mypage-row-body">
+        <div className="note">{item.brand_name}</div>
+        <div className="list-row-title">{item.model_name}</div>
+        <div className="mypage-row-sub num">
           サイズ {item.size_label} ／ ¥{item.price.toLocaleString()}
-          {note !== undefined && <span style={{ color: "#666" }}> ／ {note}</span>}
+          {note !== undefined && <span> ／ {note}</span>}
         </div>
       </div>
-      <span style={badgeStyle}>{badge}</span>
-      <div style={{ minWidth: "90px", textAlign: "right" }}>{action}</div>
+      <div className="mypage-row-end">
+        <span className={`tag tag-${tone}`}>{badge}</span>
+        {action}
+      </div>
     </li>
   );
 }
@@ -288,16 +336,20 @@ function ItemRow({
 function MoreNote({ total, shown }: { total: number; shown: number }) {
   if (total <= shown) return null;
   return (
-    <p style={{ color: "#666", fontSize: "0.9em" }}>
+    <p className="note mypage-more">
       新しい {shown} 件を表示しています（ほか {total - shown} 件）
     </p>
   );
 }
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+// 白いカードの1まとまり。見出しの右に操作（action）を置ける
+function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <section style={{ marginTop: "24px" }}>
-      <h2 style={{ borderBottom: "1px solid #ddd", paddingBottom: "4px" }}>{title}</h2>
+    <section className="panel">
+      <div className="mypage-section-head">
+        <h2 className="h2 mt-0 mb-0">{title}</h2>
+        {action}
+      </div>
       {children}
     </section>
   );
@@ -305,7 +357,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 
 function ErrorText({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" style={{ color: "#c62828" }}>
+    <p role="alert" className="error-text">
       {children}
     </p>
   );
@@ -325,35 +377,5 @@ function errorMessage(what: string, err: unknown) {
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString("ja-JP", { timeZone: "Asia/Tokyo" });
 }
-
-const pageStyle = { maxWidth: "720px", margin: "0 auto", padding: "16px" };
-const listStyle = { listStyle: "none", padding: 0, margin: 0 };
-const rowStyle = { display: "flex", alignItems: "center", gap: "12px", padding: "8px 0", borderBottom: "1px solid #eee" };
-const thumbStyle = { width: "64px", height: "64px", objectFit: "cover" as const, borderRadius: "6px", flexShrink: 0 };
-const noThumbStyle = {
-  background: "#eee",
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  color: "#888",
-  fontSize: "0.8em",
-};
-const badgeStyle = {
-  fontSize: "0.8em",
-  padding: "2px 8px",
-  borderRadius: "999px",
-  background: "#e8f5e9",
-  color: "#2e7d32",
-  whiteSpace: "nowrap" as const,
-};
-const dlStyle = { display: "grid", gridTemplateColumns: "auto 1fr", gap: "4px 16px", margin: "0 0 12px" };
-const linkButtonStyle = {
-  display: "inline-block",
-  padding: "6px 14px",
-  border: "1px solid #4caf50",
-  borderRadius: "6px",
-  color: "#2e7d32",
-  textDecoration: "none",
-};
 
 export default MyPage;

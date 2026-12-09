@@ -17,6 +17,7 @@ import {
   OtherListingItem,
   searchModels,
 } from "../api/search";
+import { ErrorMessage, Loading, NoPhoto, Page } from "../components/ui";
 
 // 状態ランク（docs/05 1.6）。A〜D は決まった値なので、A-14 は呼ばずにここに書く
 const CONDITION_RANKS: ConditionRank[] = ["A", "B", "C", "D"];
@@ -151,9 +152,9 @@ function SearchPage() {
   // ---- 検索結果の部分 ----
   let resultArea: ReactNode;
   if (error !== null) {
-    resultArea = <p>検索できませんでした（{error}）</p>;
+    resultArea = <ErrorMessage>検索できませんでした（{error}）</ErrorMessage>;
   } else if (result === null) {
-    resultArea = <p>読み込み中…</p>;
+    resultArea = <Loading />;
   } else {
     const page = params.page ?? 1;
     const lastPage = Math.max(1, Math.ceil(result.total / PER_PAGE));
@@ -161,11 +162,10 @@ function SearchPage() {
     const others = result.fit_applied ? [] : result.other_listings;
     resultArea = (
       <>
-        <p>{result.total}件のモデル</p>
         {result.items.length === 0 ? (
-          <p>条件に合うモデルがありません</p>
+          <p className="text text-secondary text-center search-empty">条件に合うモデルがありません</p>
         ) : (
-          <ul className="search-grid">
+          <ul className="card-grid">
             {result.items.map((item) => (
               <li key={item.model_id}>
                 <SearchModelCard item={item} />
@@ -175,16 +175,21 @@ function SearchPage() {
         )}
 
         {lastPage > 1 && (
-          <nav aria-label="ページ">
-            <button type="button" disabled={page <= 1} onClick={() => updateParam("page", String(page - 1))}>
+          <nav aria-label="ページ" className="search-pager">
+            <button
+              type="button"
+              className="btn btn-plain"
+              disabled={page <= 1}
+              onClick={() => updateParam("page", String(page - 1))}
+            >
               前へ
             </button>
-            <span>
-              {" "}
-              {page} / {lastPage}{" "}
+            <span className="note num">
+              {page} / {lastPage}
             </span>
             <button
               type="button"
+              className="btn btn-plain"
               disabled={page >= lastPage}
               onClick={() => updateParam("page", String(page + 1))}
             >
@@ -194,10 +199,10 @@ function SearchPage() {
         )}
 
         {others.length > 0 && (
-          <section>
-            <h2>その他の出品</h2>
-            <p>一覧にないモデルとして出品されたものです</p>
-            <ul className="search-grid">
+          <section className="search-others">
+            <h2 className="h2 mt-0 mb-0">その他の出品</h2>
+            <p className="note search-others-note">一覧にないモデルとして出品されたものです</p>
+            <ul className="card-grid">
               {others.map((listing) => (
                 <li key={listing.listing_id}>
                   <OtherListingCard listing={listing} />
@@ -211,106 +216,139 @@ function SearchPage() {
   }
 
   return (
-    <div className="search-page">
-      <style>{SEARCH_PAGE_CSS}</style>
-      <h1>検索結果</h1>
-      {params.keyword && <p>キーワード: 「{params.keyword}」</p>}
+    <Page width="wide">
+      <div className="search-layout">
+        {/* ---- 左: 絞り込み条件（その場で変えられる） ---- */}
+        <aside className="search-filters" aria-label="絞り込み条件">
+          <div className="search-filter">
+            <label className="field">
+              <span className="field-label">用途</span>
+              <select
+                className="select"
+                value={params.purpose_id ?? ""}
+                onChange={(e) => updateParam("purpose_id", e.target.value)}
+              >
+                <option value="">すべて</option>
+                {purposes.map((p) => (
+                  <option key={p.purpose_id} value={p.purpose_id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
 
-      {/* ---- 絞り込み条件（その場で変えられる） ---- */}
-      <section className="search-filters" aria-label="絞り込み条件">
-        <label>
-          用途{" "}
-          <select value={params.purpose_id ?? ""} onChange={(e) => updateParam("purpose_id", e.target.value)}>
-            <option value="">すべて</option>
-            {purposes.map((p) => (
-              <option key={p.purpose_id} value={p.purpose_id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </label>
+          <fieldset className="search-filter">
+            <legend className="field-label">状態</legend>
+            <div className="search-conditions">
+              {CONDITION_RANKS.map((rank) => (
+                <label key={rank} className="choice">
+                  <input
+                    type="checkbox"
+                    checked={params.condition?.includes(rank) ?? false}
+                    onChange={() => toggleCondition(rank)}
+                  />
+                  {rank}
+                </label>
+              ))}
+            </div>
+          </fieldset>
 
-        <fieldset>
-          <legend>状態</legend>
-          {CONDITION_RANKS.map((rank) => (
-            <label key={rank}>
+          <div className="search-filter">
+            <label className="field">
+              <span className="field-label">ブランド</span>
+              <select
+                className="select"
+                value={params.brand_id ?? ""}
+                onChange={(e) => updateParam("brand_id", e.target.value)}
+              >
+                <option value="">すべて</option>
+                {brands.map((b) => (
+                  <option key={b.brand_id} value={b.brand_id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <form className="search-filter" onSubmit={applyPrice}>
+            <span className="field-label">価格帯（円）</span>
+            <div className="search-price">
+              <input
+                type="number"
+                min={0}
+                className="input num"
+                placeholder="下限"
+                aria-label="価格の下限"
+                value={priceMin}
+                onChange={(e) => setPriceMin(e.target.value)}
+              />
+              <span aria-hidden="true">〜</span>
+              <input
+                type="number"
+                min={0}
+                className="input num"
+                placeholder="上限"
+                aria-label="価格の上限"
+                value={priceMax}
+                onChange={(e) => setPriceMax(e.target.value)}
+              />
+            </div>
+            <button type="submit" className="btn btn-secondary btn-block search-price-apply">
+              この価格で絞る
+            </button>
+          </form>
+
+          <div className="search-filter">
+            <label className="choice text-strong">
               <input
                 type="checkbox"
-                checked={params.condition?.includes(rank) ?? false}
-                onChange={() => toggleCondition(rank)}
+                // ゲスト・足の情報が未登録の人は、絞り込めないのでオフで見せる
+                checked={fitRequested && !fitUnavailable}
+                disabled={fitUnavailable}
+                onChange={(e) => updateParam("fit", e.target.checked ? null : "false")}
               />
-              {rank}
+              サイズに合う靴だけ表示
             </label>
-          ))}
-        </fieldset>
+          </div>
+        </aside>
 
-        <label>
-          ブランド{" "}
-          <select value={params.brand_id ?? ""} onChange={(e) => updateParam("brand_id", e.target.value)}>
-            <option value="">すべて</option>
-            {brands.map((b) => (
-              <option key={b.brand_id} value={b.brand_id}>
-                {b.name}
-              </option>
-            ))}
-          </select>
-        </label>
+        {/* ---- 右: 検索結果 ---- */}
+        <div className="search-main">
+          <div className="search-title">
+            <h1 className="h1 mb-0">検索結果</h1>
+            {params.keyword && <p className="note">キーワード: 「{params.keyword}」</p>}
+          </div>
 
-        <form onSubmit={applyPrice}>
-          価格{" "}
-          <input
-            type="number"
-            min={0}
-            placeholder="下限"
-            aria-label="価格の下限"
-            value={priceMin}
-            onChange={(e) => setPriceMin(e.target.value)}
-          />
-          〜
-          <input
-            type="number"
-            min={0}
-            placeholder="上限"
-            aria-label="価格の上限"
-            value={priceMax}
-            onChange={(e) => setPriceMax(e.target.value)}
-          />
-          円 <button type="submit">この価格で絞る</button>
-        </form>
+          <div className="search-controls">
+            <p className="text text-strong num">{result !== null && `${result.total}件のモデル`}</p>
+            <select
+              className="select search-sort"
+              aria-label="並び替え"
+              value={params.sort ?? ""}
+              onChange={(e) => updateParam("sort", e.target.value)}
+            >
+              <option value="">指定なし</option>
+              <option value="price_asc">安い順</option>
+              <option value="newest">新着順</option>
+            </select>
+          </div>
 
-        <label>
-          <input
-            type="checkbox"
-            // ゲスト・足の情報が未登録の人は、絞り込めないのでオフで見せる
-            checked={fitRequested && !fitUnavailable}
-            disabled={fitUnavailable}
-            onChange={(e) => updateParam("fit", e.target.checked ? null : "false")}
-          />
-          サイズに合う靴だけ表示
-        </label>
+          {fitUnavailable && (
+            <p className="notice notice-warn search-notice">
+              {/* ログインの後、この検索結果へ戻ってくる（docs/03 2.3） */}
+              <Link to="/login" state={{ from: location.pathname + location.search }}>
+                ログイン
+              </Link>
+              して足の情報を登録すると、合う靴だけを表示できます
+            </p>
+          )}
 
-        <label>
-          並び替え{" "}
-          <select value={params.sort ?? ""} onChange={(e) => updateParam("sort", e.target.value)}>
-            <option value="">指定なし</option>
-            <option value="price_asc">安い順</option>
-            <option value="newest">新着順</option>
-          </select>
-        </label>
-      </section>
-
-      {fitUnavailable && (
-        <p className="search-notice">
-          {/* ログインの後、この検索結果へ戻ってくる（docs/03 2.3） */}
-          <Link to="/login" state={{ from: location.pathname + location.search }}>
-            ログイン
-          </Link>
-          して足の情報を登録すると、合う靴だけを表示できます
-        </p>
-      )}
-
-      {resultArea}
-    </div>
+          {resultArea}
+        </div>
+      </div>
+    </Page>
   );
 }
 
@@ -318,16 +356,18 @@ function SearchPage() {
 // 共通の ModelCard は名前しか出せないので、S-02 用にここで作る
 function SearchModelCard({ item }: { item: ModelSearchItem }) {
   return (
-    <Link to={`/models/${item.model_id}`} className="search-card">
+    <Link to={`/models/${item.model_id}`} className="card">
       {item.image_url ? (
-        <img src={item.image_url} alt={item.model_name} />
+        <img src={item.image_url} alt={item.model_name} className="card-photo" />
       ) : (
-        <div className="search-card-noimage">画像なし</div>
+        <NoPhoto className="card-photo" />
       )}
-      <div>{item.brand_name}</div>
-      <div className="search-card-name">{item.model_name}</div>
-      <div>{formatPrice(item.min_price)}〜</div>
-      <div>出品 {item.listing_count}件</div>
+      <div className="card-sub">{item.brand_name}</div>
+      <div className="card-name">{item.model_name}</div>
+      <div className="card-bottom">
+        <span className="card-price">{formatPrice(item.min_price)}〜</span>
+        <span className="tag num">出品 {item.listing_count}件</span>
+      </div>
     </Link>
   );
 }
@@ -335,31 +375,19 @@ function SearchModelCard({ item }: { item: ModelSearchItem }) {
 // 「その他」の出品のカード。押すと出品詳細（S-04）へ
 function OtherListingCard({ listing }: { listing: OtherListingItem }) {
   return (
-    <Link to={`/listings/${listing.listing_id}`} className="search-card">
-      <img src={listing.thumbnail_url} alt={listing.model_name} />
-      <div>{listing.brand_name}</div>
-      <div className="search-card-name">{listing.model_name}</div>
-      <div>
-        {listing.size_label}cm ／ 状態 {listing.condition_rank}
+    <Link to={`/listings/${listing.listing_id}`} className="card">
+      <img src={listing.thumbnail_url} alt={listing.model_name} className="card-photo" />
+      <div className="card-sub">{listing.brand_name}</div>
+      <div className="card-name">{listing.model_name}</div>
+      <div className="tag-row">
+        {/* 文言は「〇cm ／ 状態 〇」のまま。見た目は2つのタグにし、「／」は見えなくする（読み上げはする） */}
+        <span className="tag">{listing.size_label}cm</span>
+        <span className="visually-hidden"> ／ </span>
+        <span className="tag">状態 {listing.condition_rank}</span>
       </div>
-      <div>{formatPrice(listing.price)}</div>
+      <div className="card-price">{formatPrice(listing.price)}</div>
     </Link>
   );
 }
-
-// このページだけで使う見た目（共通の *.css は変えない決まりのため、ここに書く）
-const SEARCH_PAGE_CSS = `
-.search-page { padding: 16px; max-width: 960px; margin: 0 auto; }
-.search-filters { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: center; margin-bottom: 16px; }
-.search-filters fieldset { border: none; padding: 0; margin: 0; display: flex; gap: 8px; }
-.search-filters legend { float: left; margin-right: 8px; padding: 0; }
-.search-filters input[type="number"] { width: 6em; }
-.search-notice { background: #fff6dd; padding: 8px 12px; border-radius: 6px; }
-.search-grid { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
-.search-card { display: block; border: 1px solid #ddd; border-radius: 8px; padding: 8px; color: inherit; text-decoration: none; }
-.search-card img, .search-card-noimage { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 4px; }
-.search-card-noimage { display: flex; align-items: center; justify-content: center; background: #eee; color: #888; }
-.search-card-name { font-weight: bold; }
-`;
 
 export default SearchPage;
