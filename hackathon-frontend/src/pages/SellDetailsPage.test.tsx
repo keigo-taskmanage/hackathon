@@ -1,0 +1,220 @@
+// SellDetailsPage（S-13）のテスト。本物の API は呼ばず、各関数を「決まった返事を返す偽物」に差し替えて確かめる
+// 実行: npm test
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import SellDetailsPage from "./SellDetailsPage";
+import { ApiError } from "../api/client";
+import { getConditionRanks, getPurposes } from "../api/masters";
+import { getModel, ModelDetailResponse } from "../api/search";
+import { createListing, predictPrice, uploadImage } from "../api/listings";
+
+jest.mock("../api/masters");
+jest.mock("../api/search");
+// IMAGE_TYPES などの定数は本物を使い、関数だけ偽物にする
+jest.mock("../api/listings", () => ({
+  ...jest.requireActual("../api/listings"),
+  uploadImage: jest.fn(),
+  predictPrice: jest.fn(),
+  createListing: jest.fn(),
+}));
+// ログイン済みの人として開く
+jest.mock("../api/firebase", () => ({
+  auth: { authStateReady: () => Promise.resolve(), currentUser: { uid: "u1" } },
+}));
+
+const mockGetConditionRanks = getConditionRanks as jest.MockedFunction<typeof getConditionRanks>;
+const mockGetPurposes = getPurposes as jest.MockedFunction<typeof getPurposes>;
+const mockGetModel = getModel as jest.MockedFunction<typeof getModel>;
+const mockPredictPrice = predictPrice as jest.MockedFunction<typeof predictPrice>;
+const mockUploadImage = uploadImage as jest.MockedFunction<typeof uploadImage>;
+const mockCreateListing = createListing as jest.MockedFunction<typeof createListing>;
+
+const TAG_URL = "https://example.com/tag.jpg";
+
+const model: ModelDetailResponse = {
+  model_id: 10,
+  brand_name: "ブランドA",
+  model_name: "登山靴モデルA",
+  model_code: "ABC-123",
+  is_wide: false,
+  purpose_names: ["登山", "キャンプ"],
+  image_url: null,
+  my_fit_size: null,
+  size_chart: [
+    { size_label: "26.0", size_cm: 26.0, foot_length_min: 25.5, foot_length_max: 25.9 },
+    { size_label: "26.5", size_cm: 26.5, foot_length_min: 26.0, foot_length_max: 26.4 },
+  ],
+  listings: [],
+};
+
+beforeAll(() => {
+  // jsdom には写真を画面に出すための URL を作る関数がないので、偽物を入れる
+  URL.createObjectURL = jest.fn(() => "blob:preview");
+  URL.revokeObjectURL = jest.fn();
+});
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  mockGetConditionRanks.mockResolvedValue([
+    { condition_rank: "A", description: "未決" },
+    { condition_rank: "B", description: "未決" },
+    { condition_rank: "C", description: "未決" },
+    { condition_rank: "D", description: "未決" },
+  ]);
+  mockGetPurposes.mockResolvedValue([
+    { purpose_id: 2, name: "登山" },
+    { purpose_id: 6, name: "キャンプ" },
+  ]);
+  mockGetModel.mockResolvedValue(model);
+  mockPredictPrice.mockResolvedValue({ predicted_price: 9500 });
+  let n = 0;
+  mockUploadImage.mockImplementation(async () => {
+    n += 1;
+    return { url: `https://example.com/${n}.jpg` };
+  });
+  mockCreateListing.mockResolvedValue({ listing_id: 500 });
+});
+
+// state を付けて /sell/details を開く。進んだ先は見出しだけ出す
+function renderPage(state: unknown) {
+  render(
+    <MemoryRouter initialEntries={[{ pathname: "/sell/details", state }]}>
+      <Routes>
+        <Route path="/sell/details" element={<SellDetailsPage />} />
+        <Route path="/sell" element={<h1>S-12 モデル選び</h1>} />
+        <Route path="/sell/done/:listingId" element={<h1>S-14 出品完了</h1>} />
+      </Routes>
+    </MemoryRouter>
+  );
+}
+
+function makeFiles(count: number, type = "image/jpeg") {
+  return Array.from({ length: count }, (_, i) => new File(["x"], `p${i}.jpg`, { type }));
+}
+
+async function uploadPhotos(count: number) {
+  userEvent.upload(screen.getByLabelText("写真を選ぶ"), makeFiles(count));
+  await waitFor(() => expect(screen.queryByText("アップロード中…")).not.toBeInTheDocument());
+}
+
+test("state なしで開いたら S-12（/sell）へ戻す", async () => {
+  renderPage(null);
+  expect(await screen.findByRole("heading", { name: "S-12 モデル選び" })).toBeInTheDocument();
+});
+
+test("モデルあり: サイズを選ぶと cm を出し、予測価格を価格に入れ、出品できたら S-14 へ進む", async () => {
+  renderPage({ model_id: 10, other_brand_name: null, other_model_name: null, size_tag_image_url: TAG_URL });
+
+  expect(await screen.findByText("登山靴モデルA")).toBeInTheDocument();
+  expect(mockGetModel).toHaveBeenCalledWith(10);
+  expect(screen.getByText("用途: 登山・キャンプ")).toBeInTheDocument();
+  expect(screen.getByRole("img", { name: "サイズタグの写真" })).toHaveAttribute("src", TAG_URL);
+
+  userEvent.selectOptions(screen.getByLabelText("表記サイズ"), "26.5");
+  expect(screen.getByText("このサイズは 26.5 cm です")).toBeInTheDocument();
+
+  userEvent.click(screen.getByLabelText("B"));
+  expect(await screen.findByText("9,500 円")).toBeInTheDocument();
+  expect(mockPredictPrice).toHaveBeenLastCalledWith({ model_id: 10, size_label: "26.5", condition_rank: "B" });
+  expect(screen.getByLabelText("価格（円）")).toHaveValue(9500);
+
+  await uploadPhotos(3);
+  expect(mockUploadImage).toHaveBeenCalledTimes(3);
+  expect(screen.getByText(/今 3 枚/)).toBeInTheDocument();
+
+  userEvent.type(screen.getByLabelText("購入年度（西暦）"), "2023");
+  userEvent.clear(screen.getByLabelText("価格（円）"));
+  userEvent.type(screen.getByLabelText("価格（円）"), "9000");
+  userEvent.type(screen.getByLabelText("説明文（任意）"), "2シーズン使用しました");
+  userEvent.click(screen.getByRole("button", { name: "出品する" }));
+
+  expect(await screen.findByRole("heading", { name: "S-14 出品完了" })).toBeInTheDocument();
+  expect(mockCreateListing).toHaveBeenCalledWith({
+    model_id: 10,
+    other_brand_name: null,
+    other_model_name: null,
+    other_purpose_id: null,
+    size_label: "26.5",
+    condition_rank: "B",
+    price: 9000,
+    predicted_price: 9500,
+    purchase_year: 2023,
+    description: "2シーズン使用しました",
+    image_urls: ["https://example.com/1.jpg", "https://example.com/2.jpg", "https://example.com/3.jpg"],
+    size_tag_image_url: TAG_URL,
+  });
+});
+
+test("その他: サイズは自由入力、用途を1つ選び、model_id を null で送る", async () => {
+  renderPage({ model_id: null, other_brand_name: "ブランドZ", other_model_name: "古い登山靴", size_tag_image_url: TAG_URL });
+
+  expect(await screen.findByText("古い登山靴")).toBeInTheDocument();
+  expect(mockGetModel).not.toHaveBeenCalled();
+
+  userEvent.type(screen.getByLabelText("表記サイズ"), "27.0");
+  userEvent.click(screen.getByLabelText("C"));
+  // 打ち終わってから少し待って A-33 を呼ぶ
+  expect(await screen.findByText("9,500 円")).toBeInTheDocument();
+  expect(mockPredictPrice).toHaveBeenCalledTimes(1);
+  expect(mockPredictPrice).toHaveBeenCalledWith({ model_id: null, size_label: "27.0", condition_rank: "C" });
+
+  await uploadPhotos(3);
+  userEvent.type(screen.getByLabelText("購入年度（西暦）"), "2020");
+  userEvent.selectOptions(screen.getByLabelText("用途"), "2");
+  userEvent.click(screen.getByRole("button", { name: "出品する" }));
+
+  expect(await screen.findByRole("heading", { name: "S-14 出品完了" })).toBeInTheDocument();
+  expect(mockCreateListing).toHaveBeenCalledWith(
+    expect.objectContaining({
+      model_id: null,
+      other_brand_name: "ブランドZ",
+      other_model_name: "古い登山靴",
+      other_purpose_id: 2,
+      size_label: "27.0",
+      price: 9500,
+      description: null,
+    })
+  );
+});
+
+test("写真が2枚なら出品せず、枚数を伝える", async () => {
+  renderPage({ model_id: 10, other_brand_name: null, other_model_name: null, size_tag_image_url: TAG_URL });
+  await screen.findByText("登山靴モデルA");
+
+  userEvent.selectOptions(screen.getByLabelText("表記サイズ"), "26.0");
+  userEvent.click(screen.getByLabelText("A"));
+  await screen.findByText("9,500 円");
+  await uploadPhotos(2);
+  userEvent.type(screen.getByLabelText("購入年度（西暦）"), "2023");
+  userEvent.click(screen.getByRole("button", { name: "出品する" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("写真はサイズタグとは別に 3〜9 枚入れてください");
+  expect(mockCreateListing).not.toHaveBeenCalled();
+});
+
+test("JPEG・PNG でない写真はアップロードせず、その写真にエラーを出す", async () => {
+  renderPage({ model_id: 10, other_brand_name: null, other_model_name: null, size_tag_image_url: TAG_URL });
+  await screen.findByText("登山靴モデルA");
+
+  // accept に合わないファイルも選べるようにして試す
+  userEvent.upload(screen.getByLabelText("写真を選ぶ"), makeFiles(1, "image/gif"), undefined, { applyAccept: false });
+  expect(await screen.findByText("JPEG か PNG の写真だけ送れます")).toBeInTheDocument();
+  expect(mockUploadImage).not.toHaveBeenCalled();
+});
+
+test("出品に失敗したら、API のメッセージを出してこの画面に残る", async () => {
+  mockCreateListing.mockRejectedValue(new ApiError(400, "VALIDATION_ERROR", "入力が正しくありません（body.price）"));
+  renderPage({ model_id: 10, other_brand_name: null, other_model_name: null, size_tag_image_url: TAG_URL });
+  await screen.findByText("登山靴モデルA");
+
+  userEvent.selectOptions(screen.getByLabelText("表記サイズ"), "26.5");
+  userEvent.click(screen.getByLabelText("B"));
+  await screen.findByText("9,500 円");
+  await uploadPhotos(3);
+  userEvent.type(screen.getByLabelText("購入年度（西暦）"), "2023");
+  userEvent.click(screen.getByRole("button", { name: "出品する" }));
+
+  expect(await screen.findByRole("alert")).toHaveTextContent("入力が正しくありません（body.price）");
+  expect(screen.getByRole("button", { name: "出品する" })).toBeEnabled();
+});

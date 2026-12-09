@@ -1,12 +1,14 @@
 // 存在しない URL のときに表示するページ
-import { Link } from "react-router-dom";
+import { BackLink, Page } from "../components/ui";
 
 function NotFoundPage() {
   return (
-    <div>
-      <h1>ページが見つかりません</h1>
-      <Link to="/">ホームへ戻る</Link>
-    </div>
+    <Page width="form">
+      <div className="panel done-panel">
+        <h1 className="h1 mb-0">ページが見つかりません</h1>
+        <BackLink to="/">ホームへ戻る</BackLink>
+      </div>
+    </Page>
   );
 }
 
