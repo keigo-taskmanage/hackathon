@@ -1,0 +1,37 @@
+brand,model_name,model_code,purposes,is_wide,image_url,source_url
+adidas,Samba OG,KJ8900,街歩き,false,,https://www.adidas.jp/%E3%82%B5%E3%83%B3%E3%83%90-og-samba-og/KJ8900.html
+adidas,Handball Spezial,IF6491,街歩き,false,,https://www.adidas.jp/%E3%83%8F%E3%83%B3%E3%83%89%E3%83%9C%E3%83%BC%E3%83%AB-%E3%82%B9%E3%83%9A%E3%83%84%E3%82%A3%E3%82%A2%E3%83%AB-handball-spezial/IF6491.html
+adidas,Superstar II,JI0079,街歩き,false,,https://www.adidas.jp/%E3%82%B9%E3%83%BC%E3%83%91%E3%83%BC%E3%82%B9%E3%82%BF%E3%83%BCii-superstar-ii/JI0079.html
+adidas,Superstar 82,JI2025,街歩き,false,,https://www.adidas.jp/%E3%82%B9%E3%83%BC%E3%83%91%E3%83%BC%E3%82%B9%E3%82%BF%E3%83%BC-82-superstar-82/JI2025.html
+adidas,Superstar GORE-TEX,IF6161,街歩き,false,,https://www.adidas.jp/%E3%82%B9%E3%83%BC%E3%83%91%E3%83%BC%E3%82%B9%E3%82%BF%E3%83%BC-gore-tex-superstar-gore-tex/IF6161.html
+adidas,Stan Smith,JH7428,街歩き,false,,https://www.adidas.jp/%E3%82%B9%E3%82%BF%E3%83%B3%E3%82%B9%E3%83%9F%E3%82%B9-stan-smith/JH7428.html
+adidas,Gazelle,JH5667,街歩き,false,,https://www.adidas.jp/%E3%82%AC%E3%82%BC%E3%83%AB-gazelle/JH5667.html
+adidas,Gazelle Indoor,HQ5152,街歩き,false,,https://www.adidas.jp/%E3%82%AC%E3%82%BC%E3%83%AB-%E3%82%A4%E3%83%B3%E3%83%89%E3%82%A2-gazelle-indoor/HQ5152.html
+adidas,SL 72 OG,JI0191,街歩き,false,,https://www.adidas.jp/sl-72-og/JI0191.html
+NIKE,Air Force 1 '07,CW2288,街歩き,false,,https://www.nike.com/jp/t/%E3%83%8A%E3%82%A4%E3%82%AD-%E3%82%A8%E3%82%A2-%E3%83%95%E3%82%A9%E3%83%BC%E3%82%B9-1-07-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-928cRq/CW2288-001
+NIKE,Air Max 90,CN8490,街歩き,false,,https://www.nike.com/jp/t/%E3%83%8A%E3%82%A4%E3%82%AD-%E3%82%A8%E3%82%A2-%E3%83%9E%E3%83%83%E3%82%AF%E3%82%B9-90-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-1q2wtc
+NIKE,Zoom Vomero 5,BV1358,街歩き,false,,https://www.nike.com/jp/t/%E3%83%8A%E3%82%A4%E3%82%AD-%E3%82%BA%E3%83%BC%E3%83%A0-%E3%83%9C%E3%83%A1%E3%83%AD-5-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-sRtskX
+NIKE,Air Jordan 1 Low Premium,HV4511,街歩き,false,,https://www.nike.com/jp/t/%E3%82%A8%E3%82%A2-%E3%82%B8%E3%83%A7%E3%83%BC%E3%83%80%E3%83%B3-1-low-%E3%83%97%E3%83%AC%E3%83%9F%E3%82%A2%E3%83%A0-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-w5mQNJ/HV4511-133
+NIKE,Dunk Low Retro,HF5441,街歩き,false,,https://www.nike.com/jp/t/%E3%83%8A%E3%82%A4%E3%82%AD-%E3%83%80%E3%83%B3%E3%82%AF-low-%E3%83%AC%E3%83%88%E3%83%AD-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-PnTV1q
+NIKE,Cortez Textile,HF0263,街歩き,false,,https://www.nike.com/jp/t/%E3%83%8A%E3%82%A4%E3%82%AD-%E3%82%B3%E3%83%AB%E3%83%86%E3%83%83%E3%83%84-%E3%83%86%E3%82%AD%E3%82%B9%E3%82%BF%E3%82%A4%E3%83%AB-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-3cNxlf
+NIKE,P-6000,CN0149,街歩き,false,,https://www.nike.com/jp/t/%E3%83%8A%E3%82%A4%E3%82%AD-p-6000-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-cvfg6s
+NIKE,Killshot 2 PRM,IM4842,街歩き,false,,https://www.nike.com/jp/t/%E3%83%8A%E3%82%A4%E3%82%AD-%E3%82%AD%E3%83%AB%E3%82%B7%E3%83%A7%E3%83%83%E3%83%88-2-prm-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-68QqfU5H
+NIKE,Air Max 95 SP,HQ0263,街歩き,false,,https://www.nike.com/jp/t/%E3%83%8A%E3%82%A4%E3%82%AD-%E3%82%A8%E3%82%A2-%E3%83%9E%E3%83%83%E3%82%AF%E3%82%B9-95-sp-%E3%83%A1%E3%83%B3%E3%82%BA%E3%82%B7%E3%83%A5%E3%83%BC%E3%82%BA-cns3Zf
+asics,GEL-KAYANO 14,1201A019,街歩き,false,,https://www.asics.com/jp/ja-jp/gel-kayano-14/p/1201A019-006.html
+asics,GEL-NYC,1201A789,街歩き,false,,https://www.asics.com/jp/ja-jp/gel-nyc/p/1201A789-103.html
+asics,GT-2160,1203A764,街歩き,false,,https://www.asics.com/jp/ja-jp/gt-2160/p/1203A764-001.html
+asics,GEL-1130,1203A609,街歩き,false,,https://www.asics.com/jp/ja-jp/gel-1130/p/1203A609-001.html
+asics,JAPAN S,1191A163,街歩き,false,,https://www.asics.com/jp/ja-jp/japan-s/p/1191A163-001.html
+asics,SKYHAND OG,1203A452,街歩き,false,,https://www.asics.com/jp/ja-jp/skyhand-og/p/1203A452-203.html
+asics,GEL-VENTURE 6 GTX,1203A560,街歩き,false,,https://www.asics.com/jp/ja-jp/gel-venture-6-gtx/p/1203A560-023.html
+asics,GT-1000 15 EXTRA WIDE,1011C231,街歩き,true,,https://www.asics.com/jp/ja-jp/gt-1000-15-extra-wide/p/1011C231-020.html
+New Balance,996,CM996,街歩き,false,,https://shop.newbalance.jp/pd/CM996V2-37921.html
+New Balance,574,U574,街歩き,false,,https://shop.newbalance.jp/pd/U574-2SP-JP.html?dwvar_U574-2SP-JP_style=U5742SP
+New Balance,2002R,M2002R,街歩き,false,,https://shop.newbalance.jp/pd/M2002RV1-41769-PMG-APAC.html
+New Balance,1906R,M1906R,街歩き,false,,https://shop.newbalance.jp/pd/M1906RV1-39645-PMG-APAC.html
+New Balance,327,U327,街歩き,false,,https://shop.newbalance.jp/pd/U327V1-44548.html
+New Balance,9060,U9060,街歩き,false,,https://shop.newbalance.jp/pd/U9060-GRY-JP.html?dwvar_U9060-GRY-JP_style=U9060GRY
+New Balance,530,MR530,街歩き,false,,https://shop.newbalance.jp/pd/MR530-AD-JP.html
+New Balance,Made in USA 990v4 Core,U990,街歩き,false,,https://shop.newbalance.jp/pd/U990-NV4-JP.html?dwvar_U990-NV4-JP_style=U990NV4
+New Balance,Made in UK 1500,U1500,街歩き,false,,https://shop.newbalance.jp/pd/U1500V1-46537.html
+New Balance,Fresh Foam Walking 880 v7,MW880,街歩き,true,,https://shop.newbalance.jp/pd/MW880V7-50139.html

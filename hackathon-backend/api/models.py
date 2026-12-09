@@ -71,9 +71,12 @@ class ReferenceShoe(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id"))  # adidas・NIKE だけ
+    brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id"))  # adidas・NIKE・asics・New Balance
+    # 普段の靴のモデル。画面で「一覧にない」を選んだら None
+    model_id: Mapped[int | None] = mapped_column(ForeignKey("shoe_models.id"))
     size_label: Mapped[str] = mapped_column(String(20))  # 表記サイズ（例: "27.0"）
-    # size_charts の size_cm を写す。サイズ表にないときは None
+    # size_charts の size_cm を写す（モデル独自の表があればそれ、なければブランド共通の表）。
+    # サイズ表にないときは None
     size_cm: Mapped[float | None] = mapped_column(CM)
 
 
@@ -81,7 +84,7 @@ class ReferenceShoe(Base):
 
 
 class Purpose(Base):
-    """用途（docs/04 purposes）。id は 1〜6 に固定（初期データは手順ファイルで入れる）"""
+    """用途（docs/04 purposes）。id は 1〜7 に固定（初期データは手順ファイルで入れる）"""
 
     __tablename__ = "purposes"
 
@@ -100,7 +103,7 @@ class ConditionRank(Base):
 
 
 class Brand(Base):
-    """ブランド（docs/04 brands）。登山の3社と、普段の靴の2社（初期データは手順ファイルで入れる）"""
+    """ブランド（docs/04 brands）。登山の3社と、街歩き（普段の靴にも使う）の4社（初期データは手順ファイルで入れる）"""
 
     __tablename__ = "brands"
 
