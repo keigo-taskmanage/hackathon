@@ -73,12 +73,16 @@ async def save_foot_profile(
 # ===== 普段の靴（A-05〜A-07） =====
 
 
-def _to_reference_shoe_response(shoe: ReferenceShoe, brand_name: str) -> ReferenceShoeResponse:
-    """DB の行（ReferenceShoe）とブランド名を、返す形に直す。id は reference_shoe_id になる"""
+def _to_reference_shoe_response(
+    shoe: ReferenceShoe, brand_name: str, model_name: str | None
+) -> ReferenceShoeResponse:
+    """DB の行（ReferenceShoe）とブランド名・モデル名を、返す形に直す。id は reference_shoe_id になる"""
     return ReferenceShoeResponse(
         reference_shoe_id=shoe.id,
         brand_id=shoe.brand_id,
         brand_name=brand_name,
+        model_id=shoe.model_id,
+        model_name=model_name,
         size_label=shoe.size_label,
     )
 
@@ -89,7 +93,10 @@ async def get_reference_shoes(
 ) -> list[ReferenceShoeResponse]:
     """A-05 普段の靴の一覧。ページ分けせず配列で返す（docs/05 1.4）"""
     shoes = await users_service.get_reference_shoes(db, user)
-    return [_to_reference_shoe_response(shoe, brand_name) for shoe, brand_name in shoes]
+    return [
+        _to_reference_shoe_response(shoe, brand_name, model_name)
+        for shoe, brand_name, model_name in shoes
+    ]
 
 
 @router.post("/users/me/reference-shoes", response_model=ReferenceShoeResponse, status_code=201)
@@ -99,10 +106,10 @@ async def create_reference_shoe(
     db: AsyncSession = Depends(get_db),
 ) -> ReferenceShoeResponse:
     """A-06 普段の靴を追加"""
-    shoe, brand_name = await users_service.create_reference_shoe(
-        db, user, body.brand_id, body.size_label
+    shoe, brand_name, model_name = await users_service.create_reference_shoe(
+        db, user, body.brand_id, body.model_id, body.size_label
     )
-    return _to_reference_shoe_response(shoe, brand_name)
+    return _to_reference_shoe_response(shoe, brand_name, model_name)
 
 
 # docs/05 の URL は /users/me/reference-shoes/{id}。中の名前を変えても URL の形は同じ

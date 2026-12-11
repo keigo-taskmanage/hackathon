@@ -54,6 +54,7 @@ class ReferenceShoeCreateRequest(BaseModel):
     """A-06 普段の靴の追加で送る値"""
 
     brand_id: int
+    model_id: int | None = None  # 普段の靴のモデル。画面で「一覧にない」を選んだら null
     size_label: str = Field(min_length=1, max_length=20)  # 表記サイズ（タグのとおり。例: "27.0"）
 
 
@@ -65,6 +66,8 @@ class ReferenceShoeResponse(BaseModel):
     reference_shoe_id: int = Field(validation_alias="id")  # DB の列名は id
     brand_id: int
     brand_name: str  # brands.name（services で付ける）
+    model_id: int | None  # 「一覧にない」なら null
+    model_name: str | None  # shoe_models.name。model_id が null なら null
     size_label: str
 
 
@@ -258,7 +261,10 @@ class ListingDetailResponse(BaseModel):
     condition_rank: str
     price: int
     purchase_year: int
+    item_name: str | None
+    color: str | None
     description: str | None
+    is_model_verified: bool | None  # A-37 で足した未確認のモデルなら false。「その他」は null
     status: Literal["on_sale", "sold", "deleted"]
     seller_nickname: str
     is_mine: bool  # ゲストなら false
@@ -266,7 +272,7 @@ class ListingDetailResponse(BaseModel):
 
 
 # =====================================================================
-# 2.4 出品（A-31・A-33〜A-36）… back 2.4 出品 が担当
+# 2.4 出品（A-31・A-33〜A-37）… back 2.4 出品 が担当
 # =====================================================================
 # 長さの上限は DB の列に合わせる（docs/05 3章 A-34 の表）。超えたら 400 VALIDATION_ERROR
 # 「その他」の出品の必須項目（other_* の3つ）や、モデル・サイズがあるかは
@@ -288,8 +294,10 @@ class PricePredictionRequest(BaseModel):
     """A-33 予測価格で送る値。「その他」の出品は model_id が null"""
 
     model_id: int | None = None
-    size_label: str = Field(min_length=1, max_length=20)
+    size_label: str = Field(min_length=1, max_length=20)  # 今の学習したモデルでは使わない（形は変えない）
     condition_rank: ConditionRankValue
+    item_name: str | None = Field(default=None, max_length=200)  # 商品名（任意。listings.item_name と同じ長さ）
+    color: str | None = Field(default=None, max_length=50)  # 色（任意。listings.color と同じ長さ）
 
 
 class PricePredictionResponse(BaseModel):
@@ -314,6 +322,8 @@ class _ListingFields(BaseModel):
     price: int = Field(ge=1)  # 円
     purchase_year: int = Field(ge=1900, le=2100)  # 西暦。今年より先かは services で確かめる
     description: str | None = None
+    item_name: str | None = Field(default=None, max_length=200)  # 商品名（任意）。予測価格（A-33）にも使う
+    color: str | None = Field(default=None, max_length=50)  # 色（任意）。予測価格（A-33）にも使う
     image_urls: list[ImageUrl] = Field(min_length=3, max_length=9)  # サイズタグ以外の写真
     size_tag_image_url: ImageUrl
 
@@ -332,6 +342,62 @@ class ListingCreateResponse(BaseModel):
 
 class ListingUpdateRequest(_ListingFields):
     """A-35 出品を編集するで送る値。A-34 から predicted_price を除いたもの。全項目を送る"""
+
+
+class ModelCreateRequest(BaseModel):
+    """A-37 新しいモデルを足すで送る値（タグの読み取りで、一覧にないモデルを足すとき）"""
+
+    brand_id: int
+    name: str = Field(min_length=1, max_length=200)  # shoe_models.name と同じ長さ
+    model_code: str | None = Field(default=None, max_length=50)  # 型番。タグから読めなければ null
+
+
+class ModelCreateResponse(BaseModel):
+    """A-37 新しいモデルを足すで返す値。同じモデルがすでにあれば、そのモデル"""
+
+    model_id: int
+    brand_id: int
+    name: str
+    model_code: str | None
+    is_verified: bool  # A-37 で足したモデルは false（「未確認」）
+
+
+# =====================================================================
+# 2.4b AI の読み取り・判定（A-32・A-38）… back 2.4b AI が担当
+# =====================================================================
+# 送る写真の URL は A-31 が返したバケットの URL だけ。それ以外の 400 は services で確かめる（docs/05 1.2）
+
+
+class TagRecognitionRequest(BaseModel):
+    """A-32 サイズタグの読み取りで送る値（A-31 で送ったタグの写真の URL）"""
+
+    image_url: str = Field(min_length=1, max_length=1000)
+
+
+class TagRecognitionResponse(BaseModel):
+    """A-32 サイズタグの読み取りで返す値。分からないものは null"""
+
+    brand_id: int | None  # brands で見つかったときだけ
+    brand_name: str | None  # 見つかれば DB の名前、なければタグから読んだ文字
+    model_id: int | None  # shoe_models で見つかったときだけ
+    model_name: str | None
+    model_code: str | None
+    color: str | None
+    size_label: str | None  # cm の数字で小数第1位まで（例: "26.5"）。US・UK しか読めなければ null
+
+
+class ConditionPredictionRequest(BaseModel):
+    """A-38 状態の判定で送る値（A-31 で送った履き口の写真の URL）"""
+
+    image_url: str = Field(min_length=1, max_length=1000)
+
+
+class ConditionPredictionResponse(BaseModel):
+    """A-38 状態の判定で返す値。判定できないときは level・condition_rank が null"""
+
+    level: int | None  # 履き口の 4 段階（1〜4）
+    condition_rank: ConditionRankValue | None  # 1→A・2→B・3→C・4→D（docs/07 H-1）
+    reason: str  # 日本語で 100 文字まで
 
 
 # =====================================================================
@@ -461,3 +527,32 @@ class MyOrdersResponse(BaseModel):
 
     total: int
     items: list[MyOrderItem]
+
+
+# =====================================================================
+# 2.7 機械学習（教師なし）（A-61）… back 2.7 機械学習 が担当
+# =====================================================================
+# どの型も、services が集めた値から名前を指定して作る
+# 状態ランクは 2.3 の型（ConditionRankValue）を使う
+
+
+class RecommendationItem(BaseModel):
+    """A-61 おすすめの出品1件分"""
+
+    listing_id: int
+    model_id: int
+    brand_name: str
+    model_name: str
+    size_label: str
+    condition_rank: ConditionRankValue
+    price: int
+    thumbnail_url: str | None
+    is_my_fit: bool  # A-21 の「合うサイズ」と同じ判定。足の情報がなければ false
+
+
+class RecommendationResponse(BaseModel):
+    """A-61 あなたへのおすすめで返す値。グループがないときは cluster_id・cluster_name が null、items が空"""
+
+    cluster_id: int | None
+    cluster_name: str | None
+    items: list[RecommendationItem]

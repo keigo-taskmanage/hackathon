@@ -1,4 +1,4 @@
-# 2.4 出品（A-31・A-33〜A-36）の DB と Cloud Storage の読み書き（docs/06 3章の repositories）
+# 2.4 出品（A-31・A-33〜A-37）の DB と Cloud Storage の読み書き（docs/06 3章の repositories）
 # ここでは読み書きするだけ。アプリのルール（自分の出品か・売れていないか など）は services に書く
 # DB の保存の確定（commit）は services で行う
 
@@ -7,13 +7,10 @@ import os
 import uuid
 
 from google.cloud import storage
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.models import Listing, ListingImage, Purpose, ShoeModel
-
-# 予測価格の基準に使う出品の状態（docs/05 3章 A-33: on_sale と sold）
-PRICE_BASE_STATUSES = ("on_sale", "sold")
+from api.models import Brand, Listing, ListingImage, ModelPurpose, Purpose, ShoeModel
 
 
 async def find_model(db: AsyncSession, model_id: int) -> ShoeModel | None:
@@ -24,14 +21,20 @@ async def find_purpose(db: AsyncSession, purpose_id: int) -> Purpose | None:
     return await db.get(Purpose, purpose_id)
 
 
-async def find_prices_of_model(db: AsyncSession, model_id: int) -> list[int]:
-    """同じモデルの出品（出品中と売れた出品）の価格を全部（A-33 の基準の価格に使う）"""
+async def find_model_for_price(
+    db: AsyncSession, model_id: int
+) -> tuple[str, str | None, int | None] | None:
+    """A-33 の予測に使う、モデルの (ブランド名, 型番, 日本の定価)。ないモデルなら None
+
+    型番・定価は NULL のことがある（A-37 で足したモデルなど。docs/04 shoe_models）
+    """
     result = await db.execute(
-        select(Listing.price).where(
-            Listing.model_id == model_id, Listing.status.in_(PRICE_BASE_STATUSES)
-        )
+        select(Brand.name, ShoeModel.model_code, ShoeModel.retail_price_jpy)
+        .join(Brand, Brand.id == ShoeModel.brand_id)
+        .where(ShoeModel.id == model_id)
     )
-    return list(result.scalars().all())
+    row = result.first()
+    return (row[0], row[1], row[2]) if row else None
 
 
 async def find_listing_for_update(db: AsyncSession, listing_id: int) -> Listing | None:
@@ -114,3 +117,30 @@ async def save_image(data: bytes, content_type: str, extension: str) -> str:
     （そのまま呼ぶと、保存している間ほかのリクエストが止まってしまう）
     """
     return await asyncio.to_thread(_upload, data, content_type, extension)
+
+
+# ===== A-37 新しいモデルを足す =====
+
+
+async def find_brand(db: AsyncSession, brand_id: int) -> Brand | None:
+    return await db.get(Brand, brand_id)
+
+
+async def find_model_by_name(db: AsyncSession, brand_id: int, name: str) -> ShoeModel | None:
+    """同じブランドで、同じ名前（大文字・小文字は区別しない）のモデル。なければ None"""
+    result = await db.execute(
+        select(ShoeModel)
+        .where(ShoeModel.brand_id == brand_id, func.lower(ShoeModel.name) == name.lower())
+        .order_by(ShoeModel.id)
+        .limit(1)
+    )
+    return result.scalar_one_or_none()
+
+
+async def add_model(db: AsyncSession, model: ShoeModel, purpose_id: int) -> ShoeModel:
+    """モデルを1行足し、用途を1つ結ぶ（model_purposes）。確定（commit）は services で行う"""
+    db.add(model)
+    await db.flush()  # id を決めてもらう（model_purposes に入れるため）
+    db.add(ModelPurpose(model_id=model.id, purpose_id=purpose_id))
+    await db.flush()
+    return model

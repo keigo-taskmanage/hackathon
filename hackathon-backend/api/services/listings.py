@@ -1,26 +1,28 @@
-# 2.4 出品（A-31・A-33〜A-36）の処理の中身（docs/06 3章の services）
+# 2.4 出品（A-31・A-33〜A-37）の処理の中身（docs/06 3章の services）
 # アプリのルールはここに書く:
 # - 写真は JPEG・PNG で 10MB まで
-# - 予測価格は仮の計算（同じモデルの価格の中央値 × 状態の係数。docs/05 3章 A-33）
+# - 予測価格は学習したモデル（api/ml/a33/）で計算する。どの入力が null でもエラーにしない（docs/05 3章 A-33）
 # - モデルがあるときは、表記サイズがそのモデルのサイズ表にあること。size_cm はサイズ表から写す
 # - 「その他」のときは other_brand_name・other_model_name・other_purpose_id が必須
 # - 編集・削除は、自分の出品で、出品中（on_sale）のときだけ
+# - 新しいモデル（A-37）は「未確認」（is_verified = false）で、用途は街歩き。同じブランドに同じ名前があれば足さない
 
-import math
-import statistics
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 from fastapi import UploadFile
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from api.errors import AppError
-from api.models import Listing, User
+from api.ml.a33.predict_a33 import PricePredictor
+from api.models import Listing, ShoeModel, User
 from api.repositories import listings as listings_repository
 from api.repositories import search as search_repository
 from api.schemas import (
     ListingCreateRequest,
     ListingDetailResponse,
     ListingUpdateRequest,
+    ModelCreateRequest,
     PricePredictionRequest,
 )
 from api.services import search as search_service
@@ -53,14 +55,12 @@ async def upload_image(file: UploadFile) -> str:
     return await listings_repository.save_image(data, content_type, extension)
 
 
-# ===== A-33 予測価格（最初の1周の仮の計算。機械学習のモデルができたら入れ替える） =====
+# ===== A-33 予測価格（学習したモデル。docs/05 3章 A-33、docs/07b 6章） =====
+# 計算の手順そのものは api/ml/a33/predict_a33.py（②b-2 価格予測が作ったもの。ここでは書き換えない）。
+# ここでは、送られた model_id から「ブランド名・型番・定価」を DB で探して渡すだけ
 
-# 出品がない・「その他」のときの基準の価格（円）。仮の値
-DEFAULT_BASE_PRICE = 10000
-# 状態の係数。仮の値
-CONDITION_FACTORS = {"A": 1.2, "B": 1.0, "C": 0.8, "D": 0.6}
-# 何円単位に丸めるか
-PRICE_UNIT = 100
+# 学習したモデルのファイルを置いたフォルダ（predict_a33.py・price_model.json・a33_config.json・model_map.csv）
+A33_MODEL_DIR = Path(__file__).resolve().parent.parent / "ml" / "a33"
 
 JST = timezone(timedelta(hours=9))
 
@@ -70,21 +70,30 @@ def _invalid(field: str, reason: str = "") -> AppError:
     return AppError(400, "VALIDATION_ERROR", f"入力が正しくありません（body.{field}）{reason}")
 
 
-def _round_price(price: float) -> int:
-    """100 円単位に四捨五入する（Python の round は 0.5 を偶数に寄せるので使わない）"""
-    return math.floor(price / PRICE_UNIT + 0.5) * PRICE_UNIT
+# 学習したモデルを読み込む。API の起動時（このファイルが読み込まれたとき）に1回だけ読み、
+# あとはどのリクエストでも使い回す（読み込みは 0.2 秒ほど。ファイルがなければ API が起動しない）
+_PRICE_PREDICTOR = PricePredictor(str(A33_MODEL_DIR))
 
 
 async def predict_price(db: AsyncSession, request: PricePredictionRequest) -> int:
-    base_price: float = DEFAULT_BASE_PRICE
+    # 「その他」（model_id が null）は、ブランド名・型番・定価をどれも None にして渡す
+    brand_name = model_code = retail_price_jpy = None
     if request.model_id is not None:
-        if await listings_repository.find_model(db, request.model_id) is None:
+        found = await listings_repository.find_model_for_price(db, request.model_id)
+        if found is None:
             raise _invalid("model_id", "：ないモデルです")
-        prices = await listings_repository.find_prices_of_model(db, request.model_id)
-        if prices:
-            # 中央値: 値を並べた真ん中。とても高い・安い出品が1つあっても引っぱられにくい
-            base_price = statistics.median(prices)
-    return _round_price(base_price * CONDITION_FACTORS[request.condition_rank])
+        brand_name, model_code, retail_price_jpy = found
+
+    # 1回の計算は 2 ミリ秒ほどなので、そのまま呼ぶ。
+    # 型番・定価・商品名・色が null でもエラーにならず、必ず円（100 円単位、300 円以上）が返る（docs/07b 6.2）
+    return _PRICE_PREDICTOR.predict(
+        brand_name=brand_name,
+        model_code=model_code,
+        retail_price_jpy=retail_price_jpy,
+        condition_rank=request.condition_rank,
+        item_name=request.item_name,
+        color=request.color,
+    )
 
 
 # ===== A-34・A-35 共通: 送られた値を確かめて、出品の行に入れる =====
@@ -130,6 +139,8 @@ async def _apply_fields(
     listing.price = request.price
     listing.purchase_year = request.purchase_year
     listing.description = request.description
+    listing.item_name = request.item_name
+    listing.color = request.color
 
 
 # ===== A-34 出品する =====
@@ -192,3 +203,43 @@ async def delete_listing(db: AsyncSession, user: User, listing_id: int) -> None:
     # 行は消さず、status を deleted にする（取引の履歴などから出品の中身を見られるように）
     listing.status = "deleted"
     await db.commit()
+
+
+# ===== A-37 新しいモデルを足す（docs/05 3章 A-37、docs/04 shoe_models） =====
+
+# A-37 で足したモデルの用途: 7 街歩き（docs/04 shoe_models の下の説明）
+TOWN_PURPOSE_ID = 7
+
+
+async def create_model(db: AsyncSession, request: ModelCreateRequest) -> tuple[ShoeModel, bool]:
+    """(モデル, 新しく足したか) を返す。
+
+    - ないブランドなら 404 NOT_FOUND
+    - 同じブランドに同じ名前（大文字・小文字は区別しない）のモデルがあれば、足さずにそのモデルを返す（200）
+    - なければ「未確認」のモデルとして足す（201）
+    """
+    name = request.name.strip()
+    model_code = request.model_code.strip() if request.model_code else None
+    if not name:
+        raise _invalid("name", "：空白だけの名前は登録できません")
+
+    if await listings_repository.find_brand(db, request.brand_id) is None:
+        raise AppError(404, "NOT_FOUND", "ブランドが見つかりません")
+
+    same = await listings_repository.find_model_by_name(db, request.brand_id, name)
+    if same is not None:
+        return same, False
+
+    model = await listings_repository.add_model(
+        db,
+        ShoeModel(
+            brand_id=request.brand_id,
+            name=name,
+            model_code=model_code or None,
+            # DB の初期値は true（初期データ用）なので、ここでは false をはっきり書く（docs/08 6-16）
+            is_verified=False,
+        ),
+        purpose_id=TOWN_PURPOSE_ID,
+    )
+    await db.commit()
+    return model, True

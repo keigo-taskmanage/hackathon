@@ -2,13 +2,22 @@
 
 | docs | 読んだ場所 | 読んだときの最終更新 |
 |---|---|---|
-| 05_api.md | 0〜1章（前提・共通のルール）、2.4・2.8、3章の A-31〜A-36、未決事項、決定ログ | 2026-12-08 22:52 |
-| 04_database.md | 1章、3章の listings・listing_images・condition_ranks・price_evaluations、未決事項、決定ログ | 2026-12-08 08:59 |
-| 02_requirements.md | 5章（出品時の入力項目）、6章（状態のランク） | 2026-12-08 18:05 |
-| 06_architecture.md | 3章（リポジトリの構成・3層の分け方）、4章（環境変数 GCS_BUCKET_NAME） | 2026-12-08 22:52 |
-| 08_progress.md | （参考）4-9 は back 共通、4-10 が back 2.4 | 2026-12-08 22:52 |
+| 05_api.md | 0〜1章（前提・共通のルール）、2.4・2.4b・2.8、3章の A-31〜A-37、未決事項、決定ログ | 2026-12-12 01:33 |
+| 04_database.md | 1章、3章の listings・listing_images・shoe_models・condition_ranks・price_evaluations、未決事項、決定ログ | 2026-12-12 01:33 |
+| 02_requirements.md | 5章（出品時の入力項目）、6章（状態のランク）、決定ログ | 2026-12-12 01:33 |
+| 06_architecture.md | 3章（リポジトリの構成・3層の分け方）、4章（環境変数）、決定ログ | 2026-12-12 01:33 |
+| 07b_ml_price.md | 6章（A-33 での予測。back 2.4 が組み込む） | 2026-12-11 17:04 |
+| 08_progress.md | 2i（Phase 6。back 2.4 は 6-1 → 6-16）、3c（Phase 6 の進め方） | 2026-12-12 01:41 |
+| 07_ml.md | H-2（A-33 の受け渡し）、3.0（渡すものの置き場所） | 2026-12-12 01:43 |
 
-- 読んだ日時: 2026-12-08 23:05（`hackathon-backend` ブランチの作業ツリー）
-- 今のバック: models.py に Listing・ListingImage がある。routers は hello・masters・users・search。listings.py はまだない
-- requirements.txt には google-cloud-storage がすでに入っていて、.venv にも入っている（3.17.3）。`GCS_BUCKET_NAME` を読むコードはまだない（4-9）。手元の `.env` に `GCS_BUCKET_NAME` の行はない
-- Keigo からの指示（2026-12-08）: A-32 は作らない。A-33〜A-36 から作る。コミットは自分のファイルだけを git add する
+- 最初に読んだ日時: 2026-12-08 23:05（`hackathon-backend` ブランチの作業ツリー）
+- 2026-12-08: A-33〜A-36（8e4eaaf）、A-31（fcf7b5d）を作った
+- 2026-12-12 01:36 に読み直した（05・04・02・06・07b の更新）
+  - 05 の決定ログには 2026-12-12 の行があるが、`最終更新` は 2026-12-11 12:26 のまま
+  - A-33 を学習したモデル（07b 6章）に入れ替えた。`item_name`・`color` を足した（②b-2 からの依頼、Keigo 経由）
+  - **まだ作っていない、2.4 に関わる変更**: A-34・A-35 に `item_name`・`color`（任意、200・50 文字）を足す／A-37 `POST /models`（新しいモデルを足す）／A-23 の `is_model_verified` は back 2.3 の担当
+  - A-32・A-38 は 2.4b（`ai.py`、back 2.4b）に分かれた。back 2.4 の担当ではない
+- 2026-12-12 01:46 に読み直した（05 01:33・07_ml 01:43・08 01:41）。Keigo の指示で 08 の 6-1 → 6-16 を行った
+  - 6-1: PricePredictor を起動時に1回だけ読む形にした。A-34・A-35 に item_name・color を足した
+  - 6-16: A-37 `POST /models` を作った（is_verified は false を明示して書く）
+  - 3c の決まり: stash・add . などは使わない。自分のファイルを名前で add する。push は Keigo
