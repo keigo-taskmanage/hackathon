@@ -6,14 +6,17 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import SellModelPage from "./SellModelPage";
 import { ApiError } from "../api/client";
 import { getBrandModels, getBrands } from "../api/masters";
-import { uploadImage } from "../api/listings";
+import { createModel, uploadImage } from "../api/listings";
+import { recognizeSizeTag } from "../api/ai";
 
 jest.mock("../api/masters");
 // IMAGE_TYPES などの定数は本物を使い、uploadImage だけ偽物にする
 jest.mock("../api/listings", () => ({
   ...jest.requireActual("../api/listings"),
   uploadImage: jest.fn(),
+  createModel: jest.fn(),
 }));
+jest.mock("../api/ai");
 const mockAuth: { currentUser: object | null; authStateReady: () => Promise<void> } = {
   currentUser: {},
   authStateReady: () => Promise.resolve(),
@@ -27,6 +30,19 @@ jest.mock("../api/firebase", () => ({
 const mockGetBrands = getBrands as jest.MockedFunction<typeof getBrands>;
 const mockGetBrandModels = getBrandModels as jest.MockedFunction<typeof getBrandModels>;
 const mockUploadImage = uploadImage as jest.MockedFunction<typeof uploadImage>;
+const mockRecognize = recognizeSizeTag as jest.MockedFunction<typeof recognizeSizeTag>;
+const mockCreateModel = createModel as jest.MockedFunction<typeof createModel>;
+
+// A-32 で何も読めなかったときの返事
+const NOTHING_READ = {
+  brand_id: null,
+  brand_name: null,
+  model_id: null,
+  model_name: null,
+  model_code: null,
+  color: null,
+  size_label: null,
+};
 
 const TAG_URL = "https://storage.googleapis.com/bucket/listings/tag.jpg";
 
@@ -63,6 +79,7 @@ beforeEach(() => {
     { model_id: 10, name: "登山靴モデルA", model_code: "ABC-123", purpose_ids: [2] },
   ]);
   mockUploadImage.mockResolvedValue({ url: TAG_URL });
+  mockRecognize.mockResolvedValue(NOTHING_READ);
 });
 
 test("未ログインなら state.from を付けてログインへ送る", async () => {
@@ -87,6 +104,8 @@ test("写真を送り、ブランド → モデルを選んで、S-13 へ state 
     other_brand_name: null,
     other_model_name: null,
     size_tag_image_url: TAG_URL,
+    size_label: null,
+    color: null,
   });
 });
 
@@ -101,7 +120,7 @@ test("ブランドが「その他」なら、ブランド名・モデル名を�
   await userEvent.click(screen.getByRole("button", { name: "次へ" }));
 
   expect(await screen.findByTestId("probe")).toHaveTextContent(
-    `S-13 {"model_id":null,"other_brand_name":"ブランドZ","other_model_name":"古い登山靴","size_tag_image_url":"${TAG_URL}"}`
+    `S-13 {"model_id":null,"other_brand_name":"ブランドZ","other_model_name":"古い登山靴","size_tag_image_url":"${TAG_URL}","size_label":null,"color":null}`
   );
 });
 
@@ -116,7 +135,7 @@ test("モデルが「その他」なら、選んだブランドの名前と、�
   await userEvent.click(screen.getByRole("button", { name: "次へ" }));
 
   expect(await screen.findByTestId("probe")).toHaveTextContent(
-    `S-13 {"model_id":null,"other_brand_name":"ブランドA","other_model_name":"新しいモデル","size_tag_image_url":"${TAG_URL}"}`
+    `S-13 {"model_id":null,"other_brand_name":"ブランドA","other_model_name":"新しいモデル","size_tag_image_url":"${TAG_URL}","size_label":null,"color":null}`
   );
 });
 
@@ -151,4 +170,89 @@ test("会員登録がまだ（USER_NOT_REGISTERED）なら、会員登録へ送�
   await waitFor(() =>
     expect(screen.getByTestId("probe")).toHaveTextContent('会員登録 {"from":"/sell"}')
   );
+});
+
+test("タグからモデルを読み取れたら、選んだ形にして、サイズ・色も S-13 へ渡す", async () => {
+  mockRecognize.mockResolvedValue({
+    ...NOTHING_READ,
+    brand_id: 1,
+    brand_name: "ブランドA",
+    model_id: 10,
+    model_name: "登山靴モデルA",
+    model_code: "ABC-123",
+    color: "ブラウン",
+    size_label: "26.5",
+  });
+  renderPage();
+  await userEvent.upload(await screen.findByLabelText(/サイズタグの写真/), jpeg());
+  await waitFor(() => expect(mockRecognize).toHaveBeenCalledWith({ image_url: TAG_URL }));
+  expect(await screen.findByText(/タグから読み取りました/)).toBeInTheDocument();
+  expect(screen.getByLabelText("ブランド")).toHaveValue("1");
+  await waitFor(() => expect(screen.getByLabelText("モデル")).toHaveValue("10"));
+  await userEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+  expect(JSON.parse((await screen.findByTestId("probe")).textContent!.replace("S-13 ", ""))).toEqual({
+    model_id: 10,
+    other_brand_name: null,
+    other_model_name: null,
+    size_tag_image_url: TAG_URL,
+    size_label: "26.5",
+    color: "ブラウン",
+  });
+});
+
+test("モデルが一覧にないときは「新しいモデルとして登録する」で A-37 を呼び、そのモデルを選ぶ", async () => {
+  mockRecognize.mockResolvedValue({
+    ...NOTHING_READ,
+    brand_id: 1,
+    brand_name: "ブランドA",
+    model_name: "新モデルX",
+    model_code: "X-1",
+    size_label: "27.0",
+  });
+  mockCreateModel.mockResolvedValue({
+    model_id: 60,
+    brand_id: 1,
+    name: "新モデルX",
+    model_code: "X-1",
+    is_verified: false,
+  });
+  renderPage();
+  await userEvent.upload(await screen.findByLabelText(/サイズタグの写真/), jpeg());
+  await userEvent.click(await screen.findByRole("button", { name: "新しいモデルとして登録する" }));
+  expect(mockCreateModel).toHaveBeenCalledWith({ brand_id: 1, name: "新モデルX", model_code: "X-1" });
+  // A-12 の一覧にまだなくても、足したモデルを選んだ形にする
+  await waitFor(() => expect(screen.getByLabelText("モデル")).toHaveValue("60"));
+  await userEvent.click(screen.getByRole("button", { name: "次へ" }));
+
+  expect(JSON.parse((await screen.findByTestId("probe")).textContent!.replace("S-13 ", ""))).toEqual({
+    model_id: 60,
+    other_brand_name: null,
+    other_model_name: null,
+    size_tag_image_url: TAG_URL,
+    size_label: "27.0",
+    color: null,
+  });
+});
+
+test("ブランドも一覧にないときは「その他」にして、読んだ名前を入れておく", async () => {
+  mockRecognize.mockResolvedValue({ ...NOTHING_READ, brand_name: "ブランドZ", model_name: "Z-1" });
+  renderPage();
+  await userEvent.upload(await screen.findByLabelText(/サイズタグの写真/), jpeg());
+  expect(await screen.findByLabelText("ブランド名")).toHaveValue("ブランドZ");
+  expect(screen.getByLabelText("モデル名")).toHaveValue("Z-1");
+  expect(screen.getByLabelText("ブランド")).toHaveValue("other");
+});
+
+test("AI が使えない（503）ときは「手で選んでください」と出し、手で選んで進める", async () => {
+  mockRecognize.mockRejectedValue(new ApiError(503, "AI_UNAVAILABLE", "AI が使えません"));
+  renderPage();
+  await userEvent.upload(await screen.findByLabelText(/サイズタグの写真/), jpeg());
+  expect(await screen.findByText("読み取れませんでした。手で選んでください")).toBeInTheDocument();
+  expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+  await userEvent.selectOptions(screen.getByLabelText("ブランド"), "ブランドA");
+  await userEvent.selectOptions(await screen.findByLabelText("モデル"), "登山靴モデルA（ABC-123）");
+  await userEvent.click(screen.getByRole("button", { name: "次へ" }));
+  expect(await screen.findByTestId("probe")).toHaveTextContent('"model_id":10');
 });
