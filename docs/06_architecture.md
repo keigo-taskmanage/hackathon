@@ -1,7 +1,7 @@
 # 06. システム構成
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-08 22:52
+> 最終更新: 2026-12-12 01:33
 > 関連: [04_database.md](04_database.md), [05_api.md](05_api.md)
 
 ## 0. 決まっていること（課題の指定）
@@ -12,7 +12,7 @@
 | バックエンド | Python → **Cloud Run** にデプロイ |
 | DB | **Cloud SQL**（MySQL） |
 | 認証 | Firebase Authentication |
-| AI API | Google Gemini API |
+| AI API | **OpenAI API**（2026-12-11 に Gemini から変更。Keigo の決定。課題の指定は Gemini なので注意） |
 
 ## 1. 全体の構成
 
@@ -32,7 +32,7 @@ flowchart LR
     end
 
     FA[Firebase<br/>Authentication]
-    GM[Gemini API]
+    GM[OpenAI API]
 
     U --> FE
     FE -->|ログイン| FA
@@ -54,7 +54,7 @@ flowchart LR
 | Cloud SQL（MySQL） | 04 のテーブルを保存する |
 | Cloud Storage | 出品の写真・サイズタグの写真を保存する |
 | Secret Manager | DB のパスワードや Gemini の API キーなど、秘密の情報を保管する |
-| Gemini API | サイズタグの読み取り（F-20、Should）。必須ではない |
+| OpenAI API | サイズタグの読み取り（F-20、A-32）。2026-12-11 から Must |
 
 ## 2. 機械学習の置き場所
 
@@ -122,8 +122,8 @@ hackathon/
 | DB の接続先 | 本番: `MYSQL_SOCKET`（Cloud SQL のソケット）／手元: `MYSQL_HOST`・`MYSQL_PORT`（Docker の MySQL） | |
 | DB のユーザー名・DB 名 | `MYSQL_USER`・`MYSQL_DATABASE` | |
 | DB のパスワード | `MYSQL_PWD` | 秘密 |
-| Gemini の API キー | | 秘密 |
-| 画像を保存するバケット名 | `GCS_BUCKET_NAME`。バケットは Keigo が作る（us-central1、誰でも読める・書けるのは Cloud Run だけ） | |
+| OpenAI の API キー | `OPENAI_API_KEY`（Cloud Run にすでにある）。手元は `.env` に入れる（git に入れない）。使うのは A-32・A-38 だけ | 秘密 |
+| 画像を保存するバケット名 | `GCS_BUCKET_NAME`。バケットは Keigo が作る（us-central1、誰でも読める・書けるのは Cloud Run だけ）。中は `listings/`（出品の写真。A-31 が入れる）と `models/`（モデルの画像。Keigo が手で入れる。2026-12-12） | |
 | 許可するフロントの URL（CORS） | localhost:3000 / Vercel の URL | |
 | API の URL（React 側） | `REACT_APP_API_URL`。localhost:8000 / Cloud Run の URL | |
 | Firebase の画面用の設定（React 側） | `REACT_APP_FIREBASE_API_KEY`・`REACT_APP_FIREBASE_AUTH_DOMAIN`・`REACT_APP_FIREBASE_PROJECT_ID`・`REACT_APP_FIREBASE_APP_ID`。手元は `.env.development.local`、本番は Vercel に設定する。値は Firebase の画面の `firebaseConfig` | 秘密ではない（ブラウザに配られる値） |
@@ -176,3 +176,5 @@ hackathon/
 | 2026-12-07 | DB のバージョンを書いた。本番は MySQL 8.0.46、手元は 8.0 | 手元と本番が同じ 8.0 系であることを確かめたため（08 の P-11） |
 | 2026-12-07 | Firebase の画面用の設定を、環境変数 `REACT_APP_FIREBASE_〇〇` の4つにした | front 共通の提案（2-4）。Vercel と手元で値を切り替えられるようにするため |
 | 2026-12-08 | 画像のバケットは手元と本番で1つにし、名前は環境変数 `GCS_BUCKET_NAME` にした | 手元用のバケットや保存の仕組みを別に作らずに済むため。写真は画面にそのまま出すので、読むのは誰でもできるようにする |
+| 2026-12-11 | AI API を Gemini から OpenAI に変えた。キーは `OPENAI_API_KEY` | Keigo の決定 |
+| 2026-12-12 | バケットに `models/`（モデルの画像）を足した。OpenAI のキーは A-32・A-38（状態の判定）で使う | Keigo の決定（02 の F-17、04 の shoe_models.image_url） |

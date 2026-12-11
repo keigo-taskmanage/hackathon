@@ -1,7 +1,7 @@
 # 05. API 設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-09 01:49
+> 最終更新: 2026-12-12 01:33
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md), [04_database.md](04_database.md)
 
 ## 0. 前提
@@ -10,7 +10,7 @@
 |---|---|
 | バックエンド | Python（指定）＋ FastAPI |
 | フロントエンド | React（指定） |
-| AI API | Google Gemini API。必須ではなく、使う場合はサイズタグの読み取り（A-32 / F-20）に使う |
+| AI API | **OpenAI API**（2026-12-11 に Gemini から変更。Keigo の決定）。サイズタグの読み取り（A-32 / F-20）に使う |
 | 認証 | Firebase Authentication |
 | データ形式 | JSON |
 | URL の先頭 | `/api/v1`（以下では省略して書く） |
@@ -49,8 +49,13 @@
 - トークンの確認は Google の公開鍵で行う。Cloud Run の特別な権限やサービスアカウントの鍵は要らない
 - Firebase のプロジェクト ID は、手元と本番で同じなので `auth.py` に直接書く（環境変数にしない）
 
-### 1.2 Gemini API の呼び出し
-- **Gemini API はバックエンドからだけ呼ぶ**。API キーをフロントに置くと、誰でも見られてしまうため
+### 1.2 AI API（OpenAI）の呼び出し
+- 2026-12-11 から OpenAI API を使う（前は Gemini の予定だった）
+- **AI の API はバックエンドからだけ呼ぶ**。API キーをフロントに置くと、誰でも見られてしまうため
+- 呼ぶのは A-32（タグの読み取り）と A-38（状態の判定）だけ。どちらも 2.4b（back 2.4b AI、ファイルは `ai.py`）にまとめる（2026-12-12）
+- キーは環境変数 `OPENAI_API_KEY`（06 の4章）。コードやログに書かない
+- 送る写真は、**A-31 が返したこのアプリのバケットの URL だけ**受け付ける（`https://storage.googleapis.com/<GCS_BUCKET_NAME>/` で始まるもの）。ほかの URL なら 400 `VALIDATION_ERROR`（知らない URL を OpenAI に渡さないため）
+- OpenAI が 20 秒以内に返らない・エラーのときは 503 `AI_UNAVAILABLE`。**AI が使えなくても出品はできる**（フロントは手で選ぶ形に戻す）
 
 ### 1.3 エラーの形
 ```json
@@ -124,6 +129,7 @@
 | 409 | `LISTING_SOLD_OUT` | すでに売り切れ。売れた出品を編集・削除しようとしたとき（A-35, A-36）も |
 | 409 | `INVALID_ORDER_STATUS` | 順番が違う操作（発送前の受け取り、到着前のフィット報告など） |
 | 409 | `FIT_REPORT_ALREADY_EXISTS` | フィット報告が2回目 |
+| 503 | `AI_UNAVAILABLE` | AI（OpenAI）が使えない・時間切れ（A-32・A-38）。フロントは「読み取れませんでした。手で選んでください」（A-38 は「判定できませんでした。状態を選んでください」）と出して、手で選べるようにする |
 | 500 | `INTERNAL_ERROR` | 予期しないエラー |
 
 - **注意（back 共通）**: FastAPI は入力エラーのとき、初期設定では 422 と別の形（`{"detail": ...}`）を返す。1.3 の形と 400 に変える処理（例外ハンドラー）が必要
@@ -139,6 +145,8 @@
 | 2.4 出品 | `listings.ts` | `listings.py` |
 | 2.5 購入・取引 | `orders.ts` | `orders.py` |
 | 2.6 マイページ | `mypage.ts` | `mypage.py` |
+| 2.4b AI の読み取り・判定（2026-12-12） | `ai.ts`（**front 共通が作る**。ページのチャットは使うだけ） | `ai.py`（back 2.4b） |
+| 2.7 機械学習（教師なし） | `recommendations.ts`（front S-01） | `recommendations.py`（back 2.7） |
 
 - フロントの型は、関数と同じファイルに書いて `export` する
 - 共通の部品（front 共通 / back 共通が作る）:
@@ -197,11 +205,19 @@
 | ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
 |---|---|---|---|---|---|---|
 | A-31 | POST | /images | 画像のアップロード（URL を返す） | 必要 | F-09 | S-12, S-13 |
-| A-32 | POST | /listings/tag-recognition | サイズタグの写真からモデル・サイズの候補を返す（Gemini） | 必要 | F-20（Should） | S-12 |
 | A-33 | POST | /listings/price-prediction | 予測価格を返す（教師あり学習） | 必要 | F-10, F-16 | S-13 |
 | A-34 | POST | /listings | 出品する | 必要 | F-09 | S-13 |
 | A-35 | PUT | /listings/{id} | 出品を編集する | 必要 | F-11 | S-15 |
 | A-36 | DELETE | /listings/{id} | 出品を削除する（status を deleted にする） | 必要 | F-11 | S-15 |
+| A-37 | POST | /models | 新しいモデルを足す（未確認） | 必要 | F-21 | S-12, S-09 |
+
+### 2.4b AI の読み取り・判定（OpenAI。2026-12-12 に 2.4 から分けた）
+| ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
+|---|---|---|---|---|---|---|
+| A-32 | POST | /listings/tag-recognition | サイズタグの写真からブランド・モデル・色・サイズを読み取る（OpenAI） | 必要 | F-20 | S-12, S-09 |
+| A-38 | POST | /listings/condition-prediction | 履き口の写真から状態（A〜D）を判定する（OpenAI） | 必要 | F-17 | S-13 |
+
+- URL は `/listings/...` のままだが、ファイルは `ai.py`（routers・services とも）。2.4（`listings.py`）とは別のチャット（back 2.4b）が作る
 
 ### 2.5 購入・取引
 | ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
@@ -219,9 +235,9 @@
 | A-52 | GET | /users/me/orders | 自分が購入した取引の一覧 | 必要 | F-12 | S-10 |
 
 ### 2.7 機械学習（教師なし）
-| ID | 内容 | 機能 |
-|---|---|---|
-| A-61 | テーマが決まってから設計する（02 の OPEN-08） | F-15 |
+| ID | メソッド | URL | 内容 | ログイン | 機能 | 画面 |
+|---|---|---|---|---|---|---|
+| A-61 | GET | /recommendations | あなたへのおすすめの出品 | 必要 | F-15 | S-01 |
 
 ### 2.8 関数名と型の名前
 | ID | フロントの関数 | バックの関数 | 送る値 | 返る値 | 成功 |
@@ -246,6 +262,8 @@
 | A-34 | `createListing` | `create_listing` | `ListingCreateRequest` | `ListingCreateResponse` | 201 |
 | A-35 | `updateListing` | `update_listing` | `ListingUpdateRequest` | `ListingDetailResponse` | 200 |
 | A-36 | `deleteListing` | `delete_listing` | ― | なし | 204 |
+| A-37 | `createModel` | `create_model` | `ModelCreateRequest` | `ModelCreateResponse` | 201（同じモデルがあれば 200） |
+| A-38 | `predictCondition` | `predict_condition` | `ConditionPredictionRequest` | `ConditionPredictionResponse` | 200 |
 | A-41 | `purchaseListing` | `purchase_listing` | ― | `PurchaseResponse` | 201 |
 | A-42 | `getOrder` | `get_order` | ― | `OrderDetailResponse` | 200 |
 | A-43 | `shipOrder` | `ship_order` | ― | `OrderDetailResponse` | 200 |
@@ -253,8 +271,9 @@
 | A-45 | `createFitReport` | `create_fit_report` | `FitReportCreateRequest` | `FitReportResponse` | 201 |
 | A-51 | `getMyListings` | `get_my_listings` | `MyListingsParams`（URL の ? 以降） | `MyListingsResponse` | 200 |
 | A-52 | `getMyOrders` | `get_my_orders` | `MyOrdersParams`（URL の ? 以降） | `MyOrdersResponse` | 200 |
+| A-61 | `getRecommendations` | `get_recommendations` | ― | `RecommendationResponse` | 200 |
 
-- A-61 はテーマが決まってから足す
+- A-61 の routers のファイルは `recommendations.py`（back 2.7）
 - バックの関数は routers の関数名。services と repositories の関数名は、back チャットが決めてよい
 - **注意（back 2.3）**: FastAPI は上に書いた URL から順に調べる。`/models/search` を `/models/{id}` より**上**に書かないと、`search` が ID として扱われてしまう
 
@@ -269,13 +288,14 @@
 // A-04 送る値 FootProfileRequest ／ A-03, A-04 返る値 FootProfileResponse（同じ形）
 { "foot_length": 26.5, "foot_width": "normal" }
 // A-06 送る値 ReferenceShoeCreateRequest
-{ "brand_id": 2, "size_label": "27.0" }
+{ "brand_id": 2, "model_id": 31, "size_label": "27.0" }  // model_id は「一覧にない」なら null
 // A-05（配列）, A-06 返る値 ReferenceShoeResponse
-{ "reference_shoe_id": 5, "brand_id": 2, "brand_name": "adidas", "size_label": "27.0" }
+{ "reference_shoe_id": 5, "brand_id": 2, "brand_name": "adidas", "model_id": 31, "model_name": "Samba OG", "size_label": "27.0" }
 ```
 - A-04 では `foot_length` と `foot_width` の両方が必須。A-03 で未登録のときは、404 ではなく 200 で `{ "foot_length": null, "foot_width": null }` を返す（会員登録の直後や、S-09 へ戻すかの判断に使う）
 - 普段の靴は今は1人1足（03 の S-09）。足りているかは画面で確かめ、A-06 は件数を制限しない
-- 普段の靴のブランドは adidas・NIKE だけ（A-11 は登山のブランドも返すので、画面で絞る）
+- 普段の靴のブランドは adidas・NIKE・asics・New Balance だけ（A-11 は登山のブランドも返すので、画面で絞る）。モデルの一覧は A-12（`/brands/{id}/models`）を使う
+- A-06: `model_id` を送ったら、そのモデルが `brand_id` のブランドのものかを確かめる（違えば 400 `VALIDATION_ERROR`）。size_cm は、そのモデル独自のサイズ表があればそれ、なければブランド共通の表から写す（04 の reference_shoes）
 
 ### A-11〜A-14 マスタ（どれも配列で返す）
 ```json
@@ -390,7 +410,10 @@
   "condition_rank": "B",
   "price": 9000,
   "purchase_year": 2023,
+  "item_name": "Samba OG ホワイト/ブラック",
+  "color": "ホワイト/ブラック",
   "description": null,
+  "is_model_verified": true,
   "status": "on_sale",
   "seller_nickname": "たろう",
   "is_mine": false,
@@ -404,6 +427,7 @@
 - `is_my_fit` は、ゲストと足の情報が未登録の人も `null`。`is_mine` はゲストなら `false`
 - 削除した（deleted）出品も、404 にせず `"status": "deleted"` を付けてそのまま返す（売れた出品も `"sold"` で返す）。購入できるのは `on_sale` のときだけ（A-41 では削除済みは 404）
 - `purpose_names` は、「その他」の出品では選んだ用途1つだけの配列
+- `item_name`・`color`（null 可）、`is_model_verified`（A-37 で足した未確認のモデルなら false。「その他」は null）は 2026-12-11 に追加。S-04 は false のとき「未確認のモデル」のタグを出す
 
 ### A-31 画像のアップロード / A-32 サイズタグの読み取り
 ```json
@@ -411,26 +435,46 @@
 { "url": "https://storage.googleapis.com/<バケット名>/listings/xxxx.jpg" }
 // A-32 送る値 TagRecognitionRequest
 { "image_url": "https://.../tag.jpg" }
-// A-32 返る値 TagRecognitionResponse（分からないものは null）
-{ "brand_id": 1, "model_id": 10, "size_label": "26.5" }
+// A-32 返る値 TagRecognitionResponse（分からないものは null）。2026-12-11 に項目を足した
+{
+  "brand_id": 2, "brand_name": "adidas",
+  "model_id": null, "model_name": "Samba OG", "model_code": "KJ8900",
+  "color": "ホワイト/ブラック", "size_label": "26.5"
+}
+// A-37 送る値 ModelCreateRequest
+{ "brand_id": 2, "name": "Samba OG", "model_code": "KJ8900" }  // model_code は null 可
+// A-37 返る値 ModelCreateResponse
+{ "model_id": 60, "brand_id": 2, "name": "Samba OG", "model_code": "KJ8900", "is_verified": false }
 ```
+- A-32 の流れ: 写真の URL を OpenAI に渡し、ブランド名・モデル名・型番・色・サイズ（cm）を読ませる → ブランド名で brands を探す（大文字・小文字は区別しない）→ ブランドがあれば、型番、なければモデル名で shoe_models を探す
+  - 見つかれば `brand_id`・`model_id` に入れる。見つからなければ null にし、読んだ文字は `brand_name`・`model_name`・`model_code` に入れて返す（画面が「新しいモデルとして登録する」に使う）
+  - `size_label` は cm の数字で小数第1位まで（例: "26.5"）。US・UK のサイズしか読めなければ null
+  - 読み取れなかったときも 200 で全部 null を返す。OpenAI が使えないときは 503 `AI_UNAVAILABLE`
+  - 2026-12-12: 作るのは back 2.4b（`ai.py`）。送る URL の決まり・時間切れは 1.2
+- A-37: 同じブランドに同じ名前（大文字・小文字は区別しない）のモデルがすでにあれば、足さずにそのモデルを 200 で返す。新しく足したときは 201。`is_verified` は false、用途は「7 街歩き」（04 の shoe_models）
+  - `name` は 1〜200 文字、`model_code` は 50 文字まで。`brand_id` がなければ 404 `NOT_FOUND`
 - A-31: 送れるのは **JPEG・PNG、1枚 10MB まで**。それ以外は 400 `VALIDATION_ERROR`。1回に1枚。保存先は Cloud Storage（06 の4章）で、返す URL はそのままブラウザで開ける
-- **A-32 は最初の1周では作らない**（F-20 は Should。Keigo の決定）
+- ~~A-32 は最初の1周では作らない~~ → 2周目（2026-12-11）で作る（F-20 を Must にした）
 
 ### A-33 予測価格
 `POST /listings/price-prediction`
 
 リクエスト:
 ```json
-{ "model_id": 10, "size_label": "26.5", "condition_rank": "B" }
+{ "model_id": 10, "size_label": "26.5", "condition_rank": "B",
+  "item_name": "Samba OG ホワイト/ブラック", "color": "ホワイト/ブラック" }
 ```
+- `item_name`・`color` は 2026-12-11 に追加。どちらも null 可（入れていなければ null）
 レスポンス（200）:
 ```json
 { "predicted_price": 9500 }
 ```
 - F-16（Should）を作るときは、`{ "quick_sale_price": 8500, "high_price": 11000 }` のように目的別の価格を追加する
 - 予測に使う入力項目は、ML の設計（07）で見直す
-- **最初の1周の計算（仮。機械学習のモデルができたら入れ替える）**:
+- **2026-12-12 から: 学習したモデル（教師あり、ML-01）で計算する**。手順は 07b の6章、渡すファイルは `hackathon-data/ml/deliver/a33/`（07 の H-2）。back 2.4 はファイルを写して使い、中身を書き換えない
+  - 使う値: `model_id` から shoe_models の `model_code`・`retail_price_jpy` と brands の `name`、送られた `condition_rank`・`item_name`・`color`。`size_label` は今のモデルでは使わない（送る値の形は変えない）
+  - **どの入力が null でもエラーにしない**（「その他」・定価なし・商品名なしでも予測価格を返す）。`condition_rank` が A〜D 以外なら 400 `VALIDATION_ERROR`（今と同じ）
+- ~~最初の1周の計算（仮）~~（2026-12-12 まで。上の学習したモデルに入れ替えた）:
   - 基準の価格 = 同じモデルの出品（on_sale と sold）の価格の中央値。出品がない・「その他」（`model_id` が null）のときは 10000 円
   - 予測価格 = 基準の価格 × 状態の係数（A 1.2 ／ B 1.0 ／ C 0.8 ／ D 0.6）を、100 円単位に丸める
   - 係数と 10000 円は仮の値。教師あり学習（ML-01、Must）は 07 を作ってから入れる
@@ -448,6 +492,8 @@
   "predicted_price": 9500,
   "purchase_year": 2023,
   "description": "2シーズン使用しました",
+  "item_name": "Samba OG ホワイト/ブラック",
+  "color": "ホワイト/ブラック",
   "image_urls": ["https://.../1.jpg", "https://.../2.jpg", "https://.../3.jpg"],
   "size_tag_image_url": "https://.../tag.jpg"
 }
@@ -465,7 +511,9 @@
 | `size_label` | 20 文字（「その他」のときだけ自由入力。モデルがあるときはサイズ表の値から選ぶ） |
 | `image_urls` の各 URL・`size_tag_image_url` | 1000 文字（A-31 が返した URL をそのまま送る） |
 | `description` | 上限なし |
-- `condition_rank` は、最初の1周は売り手が選んだ値を送る（写真から AI が採点する形は 02b が決まってから）
+| `item_name` | 200 文字（任意。2026-12-11 に追加） |
+| `color` | 50 文字（任意。2026-12-11 に追加） |
+- `condition_rank` は、画面で最後に選ばれている値を送る（A-38 の判定を最初に入れ、売り手が直したもの。2026-12-12）
 
 レスポンス（201）:
 ```json
@@ -476,6 +524,43 @@
 `ListingUpdateRequest` は A-34 と同じ項目から `predicted_price` を除いたもの（出品時に表示した予測価格を残すため）。一部だけでなく**全項目を送る**。
 
 - A-35・A-36 は、出品の `status` が `on_sale` のときだけできる。`sold` なら 409 `LISTING_SOLD_OUT`、`deleted` なら 404 `NOT_FOUND`。自分の出品でなければ 403 `FORBIDDEN`
+
+### A-38 状態の判定（2026-12-12）
+`POST /listings/condition-prediction`（back 2.4b、OpenAI）
+
+```json
+// 送る値 ConditionPredictionRequest（A-31 で送った履き口の写真の URL）
+{ "image_url": "https://storage.googleapis.com/<バケット名>/listings/xxxx.jpg" }
+// 返る値 ConditionPredictionResponse（200）
+{ "level": 2, "condition_rank": "B", "reason": "毛玉があるが、表地は破れていない" }
+// 履き口が写っていない・判定できないとき（200。エラーにしない）
+{ "level": null, "condition_rank": null, "reason": "履き口が写っていません" }
+```
+- `level` は履き口の 4 段階（1 良好 ／ 2 毛玉・毛羽立ち ／ 3 表地の破れ ／ 4 スポンジが見える。07a）。`condition_rank` は 07 の H-1 の対応（**1→A・2→B・3→C・4→D**）
+- `reason` は日本語で 100 文字まで（画面に「AI の判定: B（理由）」と出す）
+- OpenAI に渡す判定のしかたの文・モデル名・温度は、②b-1 が `hackathon-data/ml/deliver/a38/` に置いたものをそのまま使う（back は文を書き換えない。直すときは ②b-1 に頼む）
+- 判定の結果は DB に保存しない（出品の `condition_rank` には、売り手が最後に選んだ値が A-34 で入る）
+- エラー: `image_url` がこのアプリのバケットの URL でない → 400 `VALIDATION_ERROR`（1.2）。OpenAI が使えない・20 秒で返らない → 503 `AI_UNAVAILABLE`
+
+### A-61 あなたへのおすすめ
+`GET /recommendations`（2026-12-11 に追加。back 2.7）
+
+レスポンス（200）:
+```json
+{
+  "cluster_id": 1,
+  "cluster_name": "Samba・Gazelle 系",
+  "items": [
+    { "listing_id": 510, "model_id": 12, "brand_name": "adidas", "model_name": "Handball Spezial",
+      "size_label": "26.5", "condition_rank": "B", "price": 8000, "thumbnail_url": "https://...", "is_my_fit": true }
+  ]
+}
+```
+- グループの決め方は 04 の model_cluster_weights。普段の靴のモデルがない・グループがないときは `{ "cluster_id": null, "cluster_name": null, "items": [] }`（エラーにしない）
+- `items`: そのグループで重みのあるモデルの、**出品中（on_sale）の出品**。自分の出品は入れない。**普段の靴と同じモデルも入れない**（もう持っているため）
+  - 並び順: `is_my_fit` が true のもの（足の情報があり、合うサイズ）を先に → モデルの weight の大きい順 → 新しい順
+  - 最大 12 件。ページ分けしない
+- `is_my_fit` の判定は A-21 の「合うサイズ」と同じ。足の情報がなければ false
 
 ### A-41 購入する
 `POST /listings/500/purchase`（リクエストの本文なし）
@@ -613,3 +698,6 @@ async def purchase_listing(
 | 2026-12-08 | A-31 の写真の決まり（JPEG・PNG、10MB まで）を書いた。A-32 は最初の1周では作らない。A-33 の最初の1周の計算（中央値 × 状態の係数、仮）を書いた | Keigo の決定（設計相談のおすすめどおり）。出品の1周を先に通すため |
 | 2026-12-09 | フィット報告の `length_fit`・`width_fit` を5段階に決めた。報告はスキップできる（A-45） | Keigo の決定（02 の OPEN-09） |
 | 2026-12-09 | A-51 の初期の絞り込み（on_sale と sold、deleted は返さない）と、A-51・A-52 の並び順を書いた | front S-10 を始めるにあたり、書かれていなかったところを埋めた |
+| 2026-12-09 | A-05・A-06: 普段の靴に `model_id`（null 可）・`model_name` を足した。普段の靴のブランドに asics・New Balance を足した。A-13 は「7 街歩き」も返す（URL は変えていない） | 02・04 の変更に合わせるため |
+| 2026-12-11 | AI API を OpenAI に変えた。A-32 を作ることにし、返す値に brand_name・model_name・model_code・color を足した（S-09 でも使う）。A-37（新しいモデルを足す）・A-61（おすすめ）を足した。A-33・A-34・A-35 に item_name・color を足した。エラー `AI_UNAVAILABLE` を足した | Keigo の決定（02） |
+| 2026-12-12 | A-38（履き口の写真から状態を判定、OpenAI）を足した。A-32・A-38 を 2.4b（`ai.py`、back 2.4b）に分け、フロントの `ai.ts` は front 共通が作る。AI に送る写真はこのアプリのバケットの URL だけ、20 秒で 503。A-33 を学習したモデル（07b 6章）に入れ替えた。A-61 のフロントのファイルを `recommendations.ts` にした | Keigo の決定（02 の F-17）。AI の2つを1チャットにまとめ、出品（2.4）と並行して作れるようにするため |

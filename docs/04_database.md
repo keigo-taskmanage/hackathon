@@ -1,7 +1,7 @@
 # 04. データ設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-09 00:10
+> 最終更新: 2026-12-12 01:33
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md)
 
 ## 0. データ設計の基本（用語）
@@ -88,15 +88,16 @@ erDiagram
 |---|---|---|
 | id | 整数 PK | |
 | user_id | 整数 FK → users | 今は**1人1足**（画面で1足に限る）。表は1対多のままにして、後で複数にできるようにしておく |
-| brand_id | 整数 FK → brands | adidas・NIKE の2つだけに対応する |
+| brand_id | 整数 FK → brands | adidas・NIKE・asics・New Balance の4つに対応する |
+| model_id | 整数 FK → shoe_models・NULL 可 | 普段の靴のモデル。画面で「一覧にない」を選んだら NULL（2026-12-09 に追加） |
 | size_label | 文字列 | 表記サイズ（タグのとおり） |
-| size_cm | 小数（cm、小数第1位まで。例: DECIMAL(4,1)）・NULL 可 | size_label を cm に直した値。size_charts の size_cm をそのまま写す。サイズ表にないときは NULL |
+| size_cm | 小数（cm、小数第1位まで。例: DECIMAL(4,1)）・NULL 可 | size_label を cm に直した値。size_charts の size_cm をそのまま写す（**model_id があってそのモデル独自の表があればそれ、なければブランド共通の表**）。サイズ表にないときは NULL |
 
 ### brands（ブランド）
 | 列 | 型 | 説明 |
 |---|---|---|
 | id | 整数 PK | |
-| name | 文字列 UNIQUE | 登山: Caravan, mont-bell, Salomon ／ 普段の靴: adidas, NIKE |
+| name | 文字列 UNIQUE | 登山: Caravan, mont-bell, Salomon ／ 街歩き（普段の靴にも使う）: adidas, NIKE, asics, New Balance |
 
 ### shoe_models（靴のモデル）
 | 列 | 型 | 説明 |
@@ -106,7 +107,11 @@ erDiagram
 | name | 文字列 | 例: 登山靴モデルA |
 | model_code | 文字列 | 型番（例: ABC-123）。タグの読み取り（F-20）の照合に使う |
 | is_wide | 真偽 | ワイド版かどうか |
-| image_url | 文字列・NULL 可 | メーカーの公式画像。最初の1周は集めていないので NULL（画面は仮の画像を出す）。発表前に集め直す |
+| image_url | 文字列・NULL 可 | モデルの画像。NULL なら画面は仮の画像を出す。**街歩きの 36 モデルは、バケットの `models/` に入れた画像の URL を入れる**（`https://storage.googleapis.com/<バケット名>/models/<ブランド>_<型番>.jpg`。ブランドは小文字・空白なし: `adidas`・`nike`・`asics`・`newbalance`。back 共通が手順ファイルで入れる。2026-12-12） |
+| retail_price_jpy | 整数・NULL 可 | **日本の定価（円、税込み）**。予測価格（A-33、07）に使う。分からないモデル・A-37 で足したモデルは NULL（2026-12-11 に追加） |
+| is_verified | 真偽 | 確かめたモデルなら true。**A-37（タグの読み取りから出品者が足した）モデルは false**（「未確認」）。初期データ（CSV）で入れたものは true（2026-12-11 に追加） |
+
+- A-37 で足したモデル: 用途は「7 街歩き」を1つ入れる（model_purposes）。サイズ表はブランド共通の表を使う。model_code はタグから読めなければ NULL（**model_code は NULL 可にする**）
 
 ### model_purposes（モデルと用途を結ぶ）
 | 列 | 型 | 説明 |
@@ -134,8 +139,8 @@ erDiagram
 ### purposes（用途）
 | 列 | 型 | 説明 |
 |---|---|---|
-| id | 整数 PK | **1〜6 に固定**（下の初期データの順） |
-| name | 文字列 | ビンディング（自転車）／登山／ゴルフ／ウインタースポーツ／マリン／キャンプ。2階層目は未決（02 の OPEN-11） |
+| id | 整数 PK | **1〜7 に固定**（下の初期データの順） |
+| name | 文字列 | ビンディング（自転車）／登山／ゴルフ／ウインタースポーツ／マリン／キャンプ／街歩き。2階層目は未決（02 の OPEN-11） |
 
 ### condition_ranks（状態ランク）
 | 列 | 型 | 説明 |
@@ -156,6 +161,8 @@ erDiagram
 | size_label | 文字列 | 表記サイズ。size_charts の size_label から選ぶ（cm の数字。例: "26.5"） |
 | size_cm | 小数（cm、小数第1位まで。例: DECIMAL(4,1)）・NULL 可 | 出品時にサイズ表の size_cm を写して入れる。「その他」の出品は NULL |
 | condition_rank | 文字列 FK → condition_ranks | 写真から AI が採点する（02b）。最初の1周は売り手が選ぶ |
+| item_name | 文字列（200）・NULL 可 | 商品名（例:「Samba OG ホワイト/ブラック」）。任意。予測価格に使う（2026-12-11 に追加） |
+| color | 文字列（50）・NULL 可 | 色（例:「ホワイト/ブラック」）。任意。タグの読み取り（A-32）の値を初めに入れる。予測価格に使う（2026-12-11 に追加） |
 | price | 整数 | 出品価格（円）。編集で変わる |
 | purchase_year | 整数 | 購入年度。売り手がその靴を買った年（西暦。例: 2023）。必須 |
 | predicted_price | 整数・NULL 可 | 出品時に表示した予測価格 |
@@ -213,16 +220,35 @@ erDiagram
 - 別のテーブルに写すと、同じ情報が2か所に入り、片方だけ更新されてずれる危険がある（正規化の考え方）
 - ビューなら、元のデータが変われば自動で最新の値になる
 
+### model_clusters（好みのグループ。教師なし学習の結果）
+2026-12-11 に追加。中身は機械学習（教師なし）のチャットが MerRec の閲覧記録で作り、back 共通が手順ファイルで入れる。
+
+| 列 | 型 | 説明 |
+|---|---|---|
+| id | 整数 PK | グループの番号（例: 1〜8） |
+| name | 文字列（50） | 画面に出す名前（例:「Samba・Gazelle 系」） |
+
+### model_cluster_weights（グループごとの、モデルの重み）
+| 列 | 型 | 説明 |
+|---|---|---|
+| cluster_id | 整数 FK → model_clusters | 2つの列の組み合わせで主キー |
+| model_id | 整数 FK → shoe_models | |
+| weight | 小数（例: DECIMAL(6,4)） | そのグループの人がそのモデルをどれだけよく見るか（大きいほどよく見る）。計算の仕方は 07 |
+
+- 会員のグループの決め方: 普段の靴（reference_shoes）の model_id について、weight がいちばん大きい cluster_id。model_id が NULL・どのグループにも重みがないときは「グループなし」（おすすめを出さない）
+- 会員のグループは保存せず、A-61 を呼ぶたびに計算する（普段の靴を変えたらすぐ変わるように）
+- 集めるデータ（CSV、`migrations/data/`）: `clusters.csv`（`cluster_id, name`）、`cluster_weights.csv`（`cluster_id, brand, model_code, weight`。brand・model_code で shoe_models を探す）
+
 ### 初期データ（固定のマスタ）
 テーブルを作る手順ファイル（Alembic）の中で一緒に入れる。手元と本番で同じ値になる。
 
 | テーブル | 入れる値 |
 |---|---|
-| purposes | 1 ビンディング（自転車）、2 登山、3 ゴルフ、4 ウインタースポーツ、5 マリン、6 キャンプ |
+| purposes | 1 ビンディング（自転車）、2 登山、3 ゴルフ、4 ウインタースポーツ、5 マリン、6 キャンプ、7 街歩き（7 は 2026-12-09 に追加。手順ファイルを1つ足して入れる） |
 | condition_ranks | A〜D（sort_order 1〜4）。description は OPEN-02 が決まるまで仮に「未決」。決まったら手順ファイルを1つ足して書き換える |
 
 - 本番の Cloud SQL に残っている練習用の `chats` テーブルは、最初の手順ファイルで消す
-- brands・shoe_models・model_purposes・size_charts: 登山は Caravan・mont-bell・Salomon、普段の靴は adidas・NIKE のサイズ表を入れる。中身（モデルの一覧とサイズ表）を集めてから、手順ファイルで入れる
+- brands・shoe_models・model_purposes・size_charts: 登山は Caravan・mont-bell・Salomon、**街歩きは adidas・NIKE・asics・New Balance**（モデルとサイズ表。普段の靴の一覧にも同じものを使う）を入れる。中身（モデルの一覧とサイズ表）を集めてから、手順ファイルで入れる
 - 出品の初期データは OPEN-D8 が決まってから別に考える
 
 ### 集めるデータの形（08 の 4-0a）
@@ -233,9 +259,11 @@ erDiagram
 - **`source_url` は必ず入れる**。Gemini の値を公式ページと見比べて確かめるため
 
 **models.csv（→ brands・shoe_models・model_purposes）**
+
+- 2026-12-11: 列 `retail_price_jpy`（日本の定価、円・税込み。任意）を足す。街歩きの 36 モデルは Keigo が集める
 | 列 | 必須 | 例 | 説明 |
 |---|---|---|---|
-| brand | 必須 | Caravan | Caravan / mont-bell / Salomon / adidas / NIKE のどれか（書き方をそろえる） |
+| brand | 必須 | Caravan | Caravan / mont-bell / Salomon / adidas / NIKE / asics / New Balance のどれか（書き方をそろえる） |
 | model_name | 必須 | 登山靴モデルA | |
 | model_code | 必須 | ABC-123 | 型番。同じブランドの中で重ならない |
 | purposes | 必須 | 登山;キャンプ | purposes の name と同じ書き方。複数は `;` で区切る |
@@ -259,7 +287,8 @@ erDiagram
   - foot_length_max = 同じ表（同じ brand・model_code）で1つ上のサイズの足長 − 0.1。いちばん大きいサイズは 足長 + 0.4
   - 例: Salomon 26.5（足長 26.0）→ 26.0〜26.4 ／ mont-bell 29.0（次は 30.0）→ 29.0〜29.9
 - Caravan・mont-bell は1つの商品のページから取った表だが、**ブランド共通の表（model_code は空欄）として使う**（最初の1周）
-- adidas・NIKE は普段の靴なので、models.csv には入れず、size_charts.csv（ブランド共通）だけでよい
+- ~~adidas・NIKE は普段の靴なので、models.csv には入れず、size_charts.csv（ブランド共通）だけでよい~~ → 2026-12-09 に変更: 街歩きの靴として **adidas・NIKE・asics・New Balance のモデルも models.csv に入れる**（用途は `街歩き`）。サイズ表はブランド共通の表を基本にし、モデルでサイズ感が違うと公式に書かれているものだけモデル独自の表を足す
+- 街歩きの分は、登山の分と別のファイル（`models_town.csv`・`size_charts_town.csv`）で集め、back 共通が手順ファイルを足して入れる。adidas・NIKE のブランド共通の表がすでに入っているときは、新しいほうで置き換える
 
 ## 4. 設計のポイント
 
@@ -306,3 +335,6 @@ erDiagram
 | 2026-12-08 | listings.size_label の例を cm（26.5）に直した | size_label を全ブランド cm にしたため |
 | 2026-12-08 | listings の列の長さを書いた（other_brand_name 100・other_model_name 200・description は Text）。price_evaluations のビューは、価格の評価を集計するときに back 共通が作る | back 共通が 4-0b で作った長さに合わせるため。ビューは API から使わず、今は元になるデータもないため |
 | 2026-12-09 | fit_reports の length_fit・width_fit の値を5段階に決めた | Keigo の決定（02 の OPEN-09） |
+| 2026-12-09 | purposes に 7 街歩きを足す。brands に asics・New Balance を足す。reference_shoes に model_id（NULL 可）を足す。街歩きのモデルとサイズ表を集める（models_town.csv・size_charts_town.csv） | MVP の中心を街歩きにするため、普段の靴にモデルを入れるため（Keigo の決定） |
+| 2026-12-11 | shoe_models に retail_price_jpy（日本の定価）・is_verified（未確認の印）を足し、model_code を NULL 可にした。listings に item_name・color を足した。model_clusters・model_cluster_weights を足した | Keigo の決定（02 の ML-01・ML-02・F-21） |
+| 2026-12-12 | shoe_models.image_url に、街歩きの 36 モデルの画像の URL（バケットの `models/<ブランド>_<型番>.jpg`）を入れることにした | Keigo が画像を集めるため。一覧・モデル詳細の仮の画像を本物にする |
