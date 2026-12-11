@@ -10,6 +10,7 @@ import { ReactNode, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { getListing, ListingDetailResponse, ListingImage } from "../api/search";
+import { BackLink, ErrorMessage, Loading, NoPhoto, Page } from "../components/ui";
 
 function ListingDetailPage() {
   const { listingId } = useParams(); // /listings/500 なら "500"
@@ -58,17 +59,17 @@ function ListingDetailPage() {
 
   if (error !== null) {
     return (
-      <div style={pageStyle}>
-        <p>{error}</p>
-        <Link to="/">ホームへ戻る</Link>
-      </div>
+      <Page width="wide">
+        <ErrorMessage>{error}</ErrorMessage>
+        <BackLink to="/">ホームへ戻る</BackLink>
+      </Page>
     );
   }
   if (listing === null) {
     return (
-      <div style={pageStyle}>
-        <p>読み込み中…</p>
-      </div>
+      <Page width="wide">
+        <Loading />
+      </Page>
     );
   }
 
@@ -80,68 +81,75 @@ function ListingDetailPage() {
       : null;
 
   return (
-    <div style={pageStyle}>
-      {/* 写真（普通の写真とサイズタグの写真）。押すと拡大する */}
-      <section>
-        {listing.images.length === 0 ? (
-          <p>写真はありません</p>
-        ) : (
-          <ul style={{ listStyle: "none", padding: 0, display: "flex", gap: "8px", flexWrap: "wrap" }}>
-            {listing.images.map((image, i) => (
-              <li key={`${image.url}-${i}`}>
-                <button type="button" onClick={() => setZoomed(image)} style={thumbButtonStyle} aria-label={`${imageLabel(image, i)}を拡大`}>
-                  <img src={image.url} alt={imageLabel(image, i)} style={{ width: 120, height: 120, objectFit: "cover", borderRadius: "8px", display: "block" }} />
-                  {image.kind === "size_tag" && <span style={tagStyle}>サイズタグ</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+    <Page width="wide">
+      <div className="listing-layout">
+        {/* 左: 写真（普通の写真とサイズタグの写真）。押すと拡大する */}
+        <section className="listing-gallery">
+          {listing.images.length === 0 ? (
+            <NoPhoto label="写真はありません" className="listing-no-photo" />
+          ) : (
+            <ul className="listing-photos">
+              {listing.images.map((image, i) => (
+                <li key={`${image.url}-${i}`}>
+                  <button
+                    type="button"
+                    onClick={() => setZoomed(image)}
+                    className="listing-photo-button"
+                    aria-label={`${imageLabel(image, i)}を拡大`}
+                  >
+                    <img src={image.url} alt={imageLabel(image, i)} className="photo listing-photo" />
+                    {image.kind === "size_tag" && <span className="tag tag-filled listing-photo-tag">サイズタグ</span>}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
-      {/* 靴の情報 */}
-      <section>
-        <p style={{ margin: 0, color: "#666" }}>{listing.brand_name}</p>
-        <h1 style={{ margin: "4px 0" }}>
-          {/* モデルがある出品なら、モデル詳細（S-03）へ戻れるようにする */}
-          {listing.model_id !== null ? <Link to={`/models/${listing.model_id}`}>{listing.model_name}</Link> : listing.model_name}
-        </h1>
-        <p style={{ margin: "8px 0", fontSize: "1.6em", fontWeight: "bold" }}>¥{listing.price.toLocaleString()}</p>
+        {/* 右: 靴の情報 */}
+        <section className="panel listing-info">
+          <p className="brand-label">{listing.brand_name}</p>
+          <h1 className="h1 mb-0 listing-name">
+            {/* モデルがある出品なら、モデル詳細（S-03）へ戻れるようにする */}
+            {listing.model_id !== null ? <Link to={`/models/${listing.model_id}`}>{listing.model_name}</Link> : listing.model_name}
+          </h1>
+          <p className="big-number listing-price">¥{listing.price.toLocaleString()}</p>
 
-        <FitMessage isMyFit={listing.is_my_fit} />
+          <FitMessage isMyFit={listing.is_my_fit} />
 
-        {/* 購入ボタン（上の「出し分け」のとおり） */}
-        <div style={{ margin: "16px 0" }}>
-          <ActionArea listing={listing} />
-        </div>
+          {/* 購入ボタン（上の「出し分け」のとおり） */}
+          <div className="listing-action">
+            <ActionArea listing={listing} />
+          </div>
 
-        <table style={{ borderCollapse: "collapse", margin: "12px 0" }}>
-          <tbody>
-            <Row label="サイズ">
-              {sizeText}
-              {footRange && <div style={{ color: "#666", fontSize: "0.9em" }}>{footRange}</div>}
-            </Row>
-            <Row label="状態">{listing.condition_rank}</Row>
-            <Row label="用途">{listing.purpose_names.length > 0 ? listing.purpose_names.join("・") : "なし"}</Row>
-            <Row label="買った年">{listing.purchase_year}年</Row>
-            <Row label="出品者">{listing.seller_nickname}</Row>
-          </tbody>
-        </table>
+          <table className="table listing-table">
+            <tbody>
+              <Row label="サイズ">
+                {sizeText}
+                {footRange && <div className="note">{footRange}</div>}
+              </Row>
+              <Row label="状態">{listing.condition_rank}</Row>
+              <Row label="用途">{listing.purpose_names.length > 0 ? listing.purpose_names.join("・") : "なし"}</Row>
+              <Row label="買った年">{listing.purchase_year}年</Row>
+              <Row label="出品者">{listing.seller_nickname}</Row>
+            </tbody>
+          </table>
 
-        <h2>説明</h2>
-        <p style={{ whiteSpace: "pre-wrap" }}>{listing.description ?? "説明はありません"}</p>
-      </section>
+          <h2 className="h2">説明</h2>
+          <p className="text pre-wrap">{listing.description ?? "説明はありません"}</p>
+        </section>
+      </div>
 
       {/* 拡大した写真。背景か「閉じる」を押すと閉じる */}
       {zoomed !== null && (
-        <div role="dialog" aria-label="写真の拡大" onClick={() => setZoomed(null)} style={overlayStyle}>
-          <img src={zoomed.url} alt="拡大した写真" style={{ maxWidth: "90vw", maxHeight: "80vh", borderRadius: "8px" }} />
-          <button type="button" onClick={() => setZoomed(null)} style={{ marginTop: "12px" }}>
+        <div role="dialog" aria-label="写真の拡大" onClick={() => setZoomed(null)} className="modal-overlay">
+          <img src={zoomed.url} alt="拡大した写真" className="listing-zoomed" />
+          <button type="button" onClick={() => setZoomed(null)} className="btn btn-plain">
             閉じる
           </button>
         </div>
       )}
-    </div>
+    </Page>
   );
 }
 
@@ -154,26 +162,26 @@ function imageLabel(image: ListingImage, index: number) {
 function FitMessage({ isMyFit }: { isMyFit: boolean | null }) {
   if (isMyFit === null) return null;
   return isMyFit ? (
-    <p style={{ ...fitStyle, background: "#e8f5e9", borderColor: "#4caf50" }}>あなたの足に合うサイズです</p>
+    <p className="notice notice-good listing-fit">あなたの足に合うサイズです</p>
   ) : (
-    <p style={{ ...fitStyle, background: "#fff3e0", borderColor: "#ff9800" }}>あなたの足には合わない可能性があります</p>
+    <p className="notice notice-warn listing-fit">あなたの足には合わない可能性があります</p>
   );
 }
 
 // 購入・編集のボタン、または売り切れ・削除の表示
 function ActionArea({ listing }: { listing: ListingDetailResponse }) {
-  if (listing.status === "deleted") return <p style={closedStyle}>この出品は削除されました</p>;
-  if (listing.status === "sold") return <p style={closedStyle}>売り切れ</p>;
+  if (listing.status === "deleted") return <p className="notice notice-closed text-center">この出品は削除されました</p>;
+  if (listing.status === "sold") return <p className="notice notice-closed text-center">売り切れ</p>;
   // 自分の出品は買えない（A-41 で 400）ので、代わりに編集へ
   if (listing.is_mine) {
     return (
-      <Link to={`/listings/${listing.listing_id}/edit`} style={{ ...buttonStyle, background: "#555" }}>
+      <Link to={`/listings/${listing.listing_id}/edit`} className="btn btn-secondary btn-lg btn-block">
         編集する
       </Link>
     );
   }
   return (
-    <Link to={`/listings/${listing.listing_id}/purchase`} style={buttonStyle}>
+    <Link to={`/listings/${listing.listing_id}/purchase`} className="btn btn-primary btn-lg btn-block">
       購入する
     </Link>
   );
@@ -183,29 +191,10 @@ function ActionArea({ listing }: { listing: ListingDetailResponse }) {
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
     <tr>
-      <th style={{ ...cellStyle, background: "#f5f5f5", textAlign: "left", whiteSpace: "nowrap" }}>{label}</th>
-      <td style={cellStyle}>{children}</td>
+      <th>{label}</th>
+      <td>{children}</td>
     </tr>
   );
 }
-
-// 見た目（*.css は front 共通の担当なので、このページだけの見た目はここに書く）
-const pageStyle = { maxWidth: "800px", margin: "0 auto", padding: "16px", textAlign: "left" as const };
-const cellStyle = { border: "1px solid #ccc", padding: "6px 12px" };
-const fitStyle = { border: "1px solid", borderRadius: "8px", padding: "8px 12px", margin: "8px 0" };
-const closedStyle = { display: "inline-block", background: "#eee", color: "#555", padding: "12px 32px", borderRadius: "8px", fontWeight: "bold" as const, margin: 0 };
-const thumbButtonStyle = { position: "relative" as const, padding: 0, border: "1px solid #ddd", borderRadius: "8px", background: "none", cursor: "zoom-in" };
-const tagStyle = { position: "absolute" as const, left: 4, bottom: 4, padding: "2px 6px", background: "#333", color: "#fff", borderRadius: "4px", fontSize: "0.75em" };
-const buttonStyle = { display: "inline-block", padding: "12px 32px", background: "#e53935", color: "#fff", borderRadius: "8px", textDecoration: "none", fontWeight: "bold" as const };
-const overlayStyle = {
-  position: "fixed" as const,
-  inset: 0,
-  background: "rgba(0, 0, 0, 0.8)",
-  display: "flex",
-  flexDirection: "column" as const,
-  alignItems: "center",
-  justifyContent: "center",
-  zIndex: 1000,
-};
 
 export default ListingDetailPage;

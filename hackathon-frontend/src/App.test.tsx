@@ -10,7 +10,7 @@ test('ホームに画像とメッセージが表示される', () => {
       <App />
     </MemoryRouter>
   );
-  expect(screen.getByAltText('hasimoto')).toBeInTheDocument();
+  expect(screen.getByAltText('S-buy')).toBeInTheDocument();
   expect(screen.getByText('そんなあ、あなたに')).toBeInTheDocument();
 });
 

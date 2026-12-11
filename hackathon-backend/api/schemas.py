@@ -332,3 +332,132 @@ class ListingCreateResponse(BaseModel):
 
 class ListingUpdateRequest(_ListingFields):
     """A-35 出品を編集するで送る値。A-34 から predicted_price を除いたもの。全項目を送る"""
+
+
+# =====================================================================
+# 2.5 購入・取引（A-41〜A-45）… back 2.5 購入・取引 が担当
+# =====================================================================
+# どの型も、services が集めた値から名前を指定して作る
+
+from datetime import datetime  # noqa: E402（ファイルの先頭は共通の場所なので、2.5 で使う分はここで読み込む）
+
+from pydantic import PlainSerializer  # noqa: E402
+
+# 日時は ISO 8601 の UTC の文字列（docs/05 1.6。例: "2026-12-02T09:30:00Z"）。
+# DB の日時はタイムゾーンを持たない UTC の値なので、末尾に Z を付けて返す
+UtcDatetime = Annotated[
+    datetime, PlainSerializer(lambda value: value.strftime("%Y-%m-%dT%H:%M:%SZ"), return_type=str)
+]
+
+# 取引の status（docs/05 1.6）
+OrderStatus = Literal["purchased", "shipped", "delivered"]
+
+# フィット報告の長さ・幅は5段階（docs/05 1.6）。ほかの値は 400 VALIDATION_ERROR
+FitValue = Literal["too_small", "slightly_small", "just", "slightly_large", "too_large"]
+
+
+class PurchaseResponse(BaseModel):
+    """A-41 購入するで返す値"""
+
+    order_id: int
+    status: OrderStatus
+
+
+class FitReportCreateRequest(BaseModel):
+    """A-45 フィット報告で送る値。両方とも必須（足の寸法はバックが foot_profiles から写す）"""
+
+    length_fit: FitValue
+    width_fit: FitValue
+
+
+class FitReportResponse(BaseModel):
+    """A-45 フィット報告で返す値。A-42〜A-44 の fit_report にも入る"""
+
+    length_fit: FitValue
+    width_fit: FitValue
+
+
+class OrderDetailResponse(BaseModel):
+    """A-42〜A-44 で返す値（docs/05 3章 A-42〜A-44）"""
+
+    order_id: int
+    listing_id: int
+    my_role: Literal["buyer", "seller"]
+    status: OrderStatus
+    brand_name: str
+    model_name: str
+    size_label: str
+    condition_rank: ConditionRankValue
+    price: int  # 売れた価格（orders.price）
+    thumbnail_url: str | None
+    purchased_at: UtcDatetime
+    shipped_at: UtcDatetime | None
+    delivered_at: UtcDatetime | None
+    fit_report: FitReportResponse | None  # 報告していなければ null
+
+
+# =====================================================================
+# 2.6 マイページ（A-51, A-52）… back 2.6 マイページ が担当
+# =====================================================================
+# 1件分の型は、services が集めた値から名前を指定して作る
+# 日時（UtcDatetime）・取引の status（OrderStatus）は 2.5 の型を使う
+
+# 出品の status（docs/05 1.6）。A-51 で絞り込めるのは on_sale と sold だけ
+# （deleted の出品は返さない決まりなので、?status=deleted は 400 VALIDATION_ERROR）
+ListingStatus = Literal["on_sale", "sold", "deleted"]
+
+
+class MyListingsParams(BaseModel):
+    """A-51 自分の出品の一覧で送る値（URL の ? 以降）。例: ?status=on_sale&page=1&per_page=20"""
+
+    status: Literal["on_sale", "sold"] | None = None  # 指定なし = on_sale と sold の両方
+    page: int = Field(default=1, ge=1)
+    per_page: int = Field(default=20, ge=1, le=100)  # docs/05 1.4。上限は A-21 と同じ
+
+
+class MyListingItem(BaseModel):
+    """A-51 の1件分"""
+
+    listing_id: int
+    brand_name: str
+    model_name: str
+    size_label: str
+    price: int  # 出品価格（listings.price）
+    thumbnail_url: str | None
+    status: ListingStatus
+    order_id: int | None  # 売れていなければ null
+    order_status: OrderStatus | None  # 売れていなければ null
+
+
+class MyListingsResponse(BaseModel):
+    """A-51 で返す値"""
+
+    total: int
+    items: list[MyListingItem]
+
+
+class MyOrdersParams(BaseModel):
+    """A-52 自分が購入した取引の一覧で送る値（URL の ? 以降）。例: ?page=1&per_page=20"""
+
+    page: int = Field(default=1, ge=1)
+    per_page: int = Field(default=20, ge=1, le=100)
+
+
+class MyOrderItem(BaseModel):
+    """A-52 の1件分"""
+
+    order_id: int
+    brand_name: str
+    model_name: str
+    size_label: str
+    price: int  # 売れた価格（orders.price）
+    thumbnail_url: str | None
+    order_status: OrderStatus
+    purchased_at: UtcDatetime
+
+
+class MyOrdersResponse(BaseModel):
+    """A-52 で返す値"""
+
+    total: int
+    items: list[MyOrderItem]

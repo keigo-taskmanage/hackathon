@@ -13,6 +13,7 @@ import { ApiError } from "../api/client";
 import { getModel, ModelDetailResponse } from "../api/search";
 import { createListing } from "../api/listings";
 import ListingForm, { ListingFormValues } from "../components/ListingForm";
+import { Loading, Page } from "../components/ui";
 
 // S-12 から受け取るもの（docs/03 S-12）
 type SellState = {
@@ -114,32 +115,40 @@ function SellDetailsPage() {
     return null; // すぐ /sell へ移る
   }
   if (loading) {
-    return <p style={{ textAlign: "center" }}>読み込み中…</p>;
+    return (
+      <Page width="form">
+        <Loading />
+      </Page>
+    );
   }
   if (loadError !== null) {
     return (
-      <p role="alert" style={{ textAlign: "center", color: "crimson" }}>
-        {loadError}
-      </p>
+      <Page width="form">
+        <p role="alert" className="error-box">
+          {loadError}
+        </p>
+      </Page>
     );
   }
 
   return (
-    <div style={{ maxWidth: "480px", margin: "32px auto", padding: "0 16px" }}>
-      <h1>出品：詳細の入力</h1>
-      <ListingForm
-        model={model}
-        other={
-          sell.model_id === null
-            ? { brand_name: sell.other_brand_name ?? "", model_name: sell.other_model_name ?? "" }
-            : null
-        }
-        sizeTagImageUrl={sell.size_tag_image_url}
-        submitLabel="出品する"
-        submittingLabel="出品中…"
-        onSubmit={handleSubmit}
-      />
-    </div>
+    <Page width="form">
+      <div className="panel form-panel">
+        <h1 className="h1 mb-0">出品：詳細の入力</h1>
+        <ListingForm
+          model={model}
+          other={
+            sell.model_id === null
+              ? { brand_name: sell.other_brand_name ?? "", model_name: sell.other_model_name ?? "" }
+              : null
+          }
+          sizeTagImageUrl={sell.size_tag_image_url}
+          submitLabel="出品する"
+          submittingLabel="出品中…"
+          onSubmit={handleSubmit}
+        />
+      </div>
+    </Page>
   );
 }
 

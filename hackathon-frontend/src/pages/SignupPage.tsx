@@ -13,6 +13,7 @@ import { auth } from "../api/firebase";
 import { ApiError } from "../api/client";
 import { createUser } from "../api/users";
 import { getFromPath, toAuthErrorMessage } from "./LoginPage";
+import { Loading, Page } from "../components/ui";
 
 const NICKNAME_MAX = 50; // docs/05 3章 A-01
 
@@ -90,68 +91,78 @@ function SignupPage() {
   };
 
   if (signedIn === null) {
-    return <p style={{ textAlign: "center" }}>読み込み中…</p>;
+    return (
+      <Page width="auth">
+        <Loading />
+      </Page>
+    );
   }
 
   return (
-    <div style={{ maxWidth: "360px", margin: "32px auto", padding: "0 16px" }}>
-      <h1>会員登録</h1>
-      {signedIn && <p>ニックネームを登録すると、会員登録が終わります。</p>}
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        {!signedIn && (
-          <>
-            <label>
-              メールアドレス
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                style={{ display: "block", width: "100%" }}
-              />
-            </label>
-            <label>
-              パスワード（6文字以上）
-              <input
-                type="password"
-                required
-                minLength={6}
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                style={{ display: "block", width: "100%" }}
-              />
-            </label>
-          </>
-        )}
-        <label>
-          ニックネーム（{NICKNAME_MAX}文字まで）
-          <input
-            type="text"
-            required
-            maxLength={NICKNAME_MAX}
-            autoComplete="nickname"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            style={{ display: "block", width: "100%" }}
-          />
-        </label>
+    <Page width="auth">
+      <div className="panel auth-panel">
+        <h1 className="h1 auth-title">会員登録</h1>
+        {signedIn && <p className="text text-secondary text-center auth-lead">ニックネームを登録すると、会員登録が終わります。</p>}
+        {/* エラーは見出しの直下・入力欄の上（ログインとそろえる） */}
         {error !== null && (
-          <p role="alert" style={{ color: "crimson", margin: 0 }}>
+          <p role="alert" className="error-box">
             {error}
           </p>
         )}
-        <button type="submit" disabled={submitting}>
-          {submitting ? "登録中…" : "登録する"}
-        </button>
-      </form>
-      {!signedIn && (
-        <p>
-          会員の方は <Link to="/login" state={{ from }}>ログイン</Link>
-        </p>
-      )}
-    </div>
+        <form onSubmit={handleSubmit} className="auth-form">
+          {!signedIn && (
+            <>
+              <label className="field">
+                <span className="field-label">メールアドレス</span>
+                <input
+                  type="email"
+                  required
+                  autoComplete="email"
+                  className="input"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">パスワード（6文字以上）</span>
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete="new-password"
+                  className="input"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                />
+              </label>
+            </>
+          )}
+          <label className="field">
+            <span className="field-label">ニックネーム（{NICKNAME_MAX}文字まで）</span>
+            <input
+              type="text"
+              required
+              maxLength={NICKNAME_MAX}
+              autoComplete="nickname"
+              className="input"
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={submitting} className="btn btn-primary btn-block auth-submit">
+            {submitting ? "登録中…" : "登録する"}
+          </button>
+        </form>
+        {!signedIn && (
+          <p className="note auth-switch">
+            会員の方は{" "}
+            <Link to="/login" state={{ from }} className="link">
+              ログイン
+            </Link>
+          </p>
+        )}
+      </div>
+    </Page>
   );
 }
 

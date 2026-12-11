@@ -1,7 +1,7 @@
 # 04. データ設計
 
 > ステータス: ドラフト（v0.2）
-> 最終更新: 2026-12-08 08:59
+> 最終更新: 2026-12-09 00:10
 > 関連: [02_requirements.md](02_requirements.md), [03_screens.md](03_screens.md)
 
 ## 0. データ設計の基本（用語）
@@ -187,7 +187,7 @@ erDiagram
 |---|---|---|
 | id | 整数 PK | |
 | order_id | 整数 FK → orders **UNIQUE** | 1回の購入につき1件 |
-| length_fit | 文字列 | 選択肢は未決（02 の OPEN-09） |
+| length_fit | 文字列（20） | `too_small`（小さい）/ `slightly_small`（やや小さい）/ `just`（ちょうど）/ `slightly_large`（やや大きい）/ `too_large`（大きい）（05 の 1.6） |
 | width_fit | 文字列 | 同上 |
 | foot_length_at_report | 小数（cm、小数第1位まで。例: DECIMAL(4,1)） | **報告した時点の足長を写しておく**（後で足の情報を変更しても、報告時の値が残る） |
 | foot_width_at_report | 文字列 | 報告時の足幅を写しておく（`normal` ／ `wide`） |
@@ -305,3 +305,4 @@ erDiagram
 | 2026-12-08 | shoe_models.image_url を NULL 可にした（models.csv でも任意） | Keigo の決定。Gemini で画像の URL が集まらなかったため、最初の1周は画像なしで進め、発表前に集め直す |
 | 2026-12-08 | listings.size_label の例を cm（26.5）に直した | size_label を全ブランド cm にしたため |
 | 2026-12-08 | listings の列の長さを書いた（other_brand_name 100・other_model_name 200・description は Text）。price_evaluations のビューは、価格の評価を集計するときに back 共通が作る | back 共通が 4-0b で作った長さに合わせるため。ビューは API から使わず、今は元になるデータもないため |
+| 2026-12-09 | fit_reports の length_fit・width_fit の値を5段階に決めた | Keigo の決定（02 の OPEN-09） |

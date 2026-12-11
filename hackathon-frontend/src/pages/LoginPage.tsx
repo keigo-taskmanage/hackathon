@@ -17,6 +17,7 @@ import { FirebaseError } from "firebase/app";
 import { auth } from "../api/firebase";
 import { ApiError } from "../api/client";
 import { getMe } from "../api/users";
+import { Page } from "../components/ui";
 
 // ログイン前に見ていた画面の URL を、location.state から取り出す（なければホーム）
 // S-07 と S-08 の行き来でも、この値を引き継ぐ
@@ -108,45 +109,51 @@ function LoginPage() {
   };
 
   return (
-    <div style={{ maxWidth: "360px", margin: "32px auto", padding: "0 16px" }}>
-      <h1>ログイン</h1>
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-        <label>
-          メールアドレス
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            style={{ display: "block", width: "100%" }}
-          />
-        </label>
-        <label>
-          パスワード
-          <input
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            style={{ display: "block", width: "100%" }}
-          />
-        </label>
+    <Page width="auth">
+      <div className="panel auth-panel">
+        <h1 className="h1 auth-title">ログイン</h1>
+        {/* エラーは見出しの直下・入力欄の上（docs/11 S08-05） */}
         {error !== null && (
-          <p role="alert" style={{ color: "crimson", margin: 0 }}>
+          <p role="alert" className="error-box">
             {error}
           </p>
         )}
-        <button type="submit" disabled={submitting}>
-          {submitting ? "ログイン中…" : "ログイン"}
-        </button>
-      </form>
-      <p>
-        {/* S-08 ⇔ S-07 を行き来しても、戻り先（from）を引き継ぐ */}
-        はじめての方は <Link to="/signup" state={{ from }}>会員登録</Link>
-      </p>
-    </div>
+        <form onSubmit={handleSubmit} className="auth-form">
+          <label className="field">
+            <span className="field-label">メールアドレス</span>
+            <input
+              type="email"
+              required
+              autoComplete="email"
+              className="input"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </label>
+          <label className="field">
+            <span className="field-label">パスワード</span>
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              className="input"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </label>
+          <button type="submit" disabled={submitting} className="btn btn-primary btn-block auth-submit">
+            {submitting ? "ログイン中…" : "ログイン"}
+          </button>
+        </form>
+        <p className="note auth-switch">
+          {/* S-08 ⇔ S-07 を行き来しても、戻り先（from）を引き継ぐ */}
+          はじめての方は{" "}
+          <Link to="/signup" state={{ from }} className="link">
+            会員登録
+          </Link>
+        </p>
+      </div>
+    </Page>
   );
 }
 

@@ -13,6 +13,8 @@ from api.errors import register_error_handlers
 from api.routers import hello
 from api.routers import listings
 from api.routers import masters
+from api.routers import mypage
+from api.routers import orders
 from api.routers import search
 from api.routers import users
 
@@ -78,6 +80,8 @@ V1_ROUTERS: list[APIRouter] = [
     users.router,  # 2.1 会員・足の情報（A-01〜A-07）
     search.router,  # 2.3 検索・閲覧（A-21〜A-23）
     listings.router,  # 2.4 出品（A-31・A-33〜A-36）
+    orders.router,  # 2.5 購入・取引（A-41〜A-45）
+    mypage.router,  # 2.6 マイページ（A-51, A-52）
 ]
 
 for router in V1_ROUTERS:

@@ -7,6 +7,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { auth } from "../api/firebase";
+import { Loading, Page } from "../components/ui";
 
 function SellDonePage() {
   const navigate = useNavigate();
@@ -38,18 +39,32 @@ function SellDonePage() {
   }, [navigate, listingId]);
 
   if (!ready) {
-    return <p style={{ textAlign: "center" }}>読み込み中…</p>;
+    return (
+      <Page width="form">
+        <Loading />
+      </Page>
+    );
   }
 
+  // S-06（購入完了）と同じ形（docs/11 S-14）
   return (
-    <div style={{ maxWidth: "480px", margin: "32px auto", padding: "0 16px", textAlign: "center" }}>
-      <h1>出品が完了しました</h1>
-      <p>買い手が見つかるまで、出品中として表示されます。</p>
-      <div style={{ display: "flex", flexDirection: "column", gap: "12px", marginTop: "24px" }}>
-        {validId && <Link to={`/listings/${listingId}`}>出品詳細を見る</Link>}
-        <Link to="/sell">続けて出品する</Link>
+    <Page width="form">
+      <div className="panel done-panel">
+        <span className="done-icon" aria-hidden="true">✓</span>
+        <h1 className="h1 mb-0">出品が完了しました</h1>
+        <p className="text text-secondary done-text">買い手が見つかるまで、出品中として表示されます。</p>
+        <div className="done-actions">
+          {validId && (
+            <Link to={`/listings/${listingId}`} className="btn btn-primary">
+              出品詳細を見る
+            </Link>
+          )}
+          <Link to="/sell" className="btn btn-secondary">
+            続けて出品する
+          </Link>
+        </div>
       </div>
-    </div>
+    </Page>
   );
 }
 

@@ -14,6 +14,7 @@ import { auth } from "../api/firebase";
 import { ApiError } from "../api/client";
 import { BrandModelResponse, BrandResponse, getBrandModels, getBrands } from "../api/masters";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES, uploadImage } from "../api/listings";
+import { Loading, Page } from "../components/ui";
 
 const PAGE_PATH = "/sell";
 
@@ -28,7 +29,6 @@ export type SellDetailsState = {
   size_tag_image_url: string; // A-31 が返した URL
 };
 
-const fieldStyle = { display: "block", width: "100%" };
 
 function SellModelPage() {
   const navigate = useNavigate();
@@ -181,109 +181,120 @@ function SellModelPage() {
   };
 
   if (loading) {
-    return <p style={{ textAlign: "center" }}>読み込み中…</p>;
+    return (
+      <Page width="form">
+        <Loading />
+      </Page>
+    );
   }
 
   return (
-    <div style={{ maxWidth: "420px", margin: "32px auto", padding: "0 16px" }}>
-      <h1>出品：モデルを選ぶ</h1>
+    <Page width="form">
+      <div className="panel form-panel">
+        <h1 className="h1 mb-0">出品：モデルを選ぶ</h1>
 
-      <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-        {/* 1. サイズタグの写真（必須）。capture でスマホならカメラが開く */}
-        <label>
-          サイズタグの写真（必須）
-          <input
-            type="file"
-            accept="image/jpeg,image/png"
-            capture="environment"
-            onChange={handleFileChange}
-            disabled={uploading}
-            style={fieldStyle}
-          />
-        </label>
-        <p style={{ margin: 0, fontSize: "0.9em" }}>
-          靴の内側にあるサイズの表示を撮ってください。買う人も見られます（JPEG・PNG、10MB まで）
-        </p>
-        {uploading && <p style={{ margin: 0 }}>アップロード中…</p>}
-        {tagImageUrl && !uploading && (
-          <img
-            src={tagImageUrl}
-            alt="サイズタグの写真"
-            style={{ maxWidth: "100%", maxHeight: "240px", objectFit: "contain" }}
-          />
-        )}
+        <form onSubmit={handleSubmit} className="sell-form">
+          {/* 1. サイズタグの写真（必須）。capture でスマホならカメラが開く */}
+          <div className="field">
+            <label htmlFor="size-tag-file" className="field-label">
+              サイズタグの写真<span className="required-mark">（必須）</span>
+            </label>
+            <p className="note">
+              靴の内側にあるサイズの表示を撮ってください。買う人も見られます（JPEG・PNG、10MB まで）
+            </p>
+            <div className="dropzone">
+              <input
+                id="size-tag-file"
+                type="file"
+                accept="image/jpeg,image/png"
+                capture="environment"
+                onChange={handleFileChange}
+                disabled={uploading}
+              />
+            </div>
+            {uploading && <Loading>アップロード中…</Loading>}
+            {tagImageUrl && !uploading && (
+              <img src={tagImageUrl} alt="サイズタグの写真" className="photo photo-cover sell-tag-photo" />
+            )}
+          </div>
 
-        {/* 2. ブランド → モデル */}
-        <label>
-          ブランド
-          <select value={brandId} onChange={(e) => setBrandId(e.target.value)} style={fieldStyle}>
-            <option value="">選んでください</option>
-            {brands.map((b) => (
-              <option key={b.brand_id} value={b.brand_id}>
-                {b.name}
-              </option>
-            ))}
-            <option value={OTHER}>一覧にない（その他）</option>
-          </select>
-        </label>
+          {/* 2. ブランド → モデル */}
+          <div className="sell-model-fields">
+            <label className="field">
+              <span className="field-label">ブランド</span>
+              <select className="select" value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+                <option value="">選んでください</option>
+                {brands.map((b) => (
+                  <option key={b.brand_id} value={b.brand_id}>
+                    {b.name}
+                  </option>
+                ))}
+                <option value={OTHER}>一覧にない（その他）</option>
+              </select>
+            </label>
 
-        {brandId !== "" && brandId !== OTHER && (
-          <label>
-            モデル
-            <select
-              value={modelId}
-              onChange={(e) => setModelId(e.target.value)}
-              disabled={modelsLoading}
-              style={fieldStyle}
-            >
-              <option value="">{modelsLoading ? "読み込み中…" : "選んでください"}</option>
-              {models.map((m) => (
-                <option key={m.model_id} value={m.model_id}>
-                  {m.name}（{m.model_code}）
-                </option>
-              ))}
-              <option value={OTHER}>一覧にない（その他）</option>
-            </select>
-          </label>
-        )}
+            {brandId !== "" && brandId !== OTHER && (
+              <label className="field">
+                <span className="field-label">モデル</span>
+                <select
+                  className="select"
+                  value={modelId}
+                  onChange={(e) => setModelId(e.target.value)}
+                  disabled={modelsLoading}
+                >
+                  <option value="">{modelsLoading ? "読み込み中…" : "選んでください"}</option>
+                  {models.map((m) => (
+                    <option key={m.model_id} value={m.model_id}>
+                      {m.name}（{m.model_code}）
+                    </option>
+                  ))}
+                  <option value={OTHER}>一覧にない（その他）</option>
+                </select>
+              </label>
+            )}
 
-        {/* 「その他」: 名前を手で入れる（DB の長さ: ブランド 100・モデル 200 文字）。ブランドを一覧から選んでいれば、モデル名だけ */}
-        {brandId === OTHER && (
-          <label>
-            ブランド名
-            <input
-              type="text"
-              maxLength={100}
-              value={otherBrandName}
-              onChange={(e) => setOtherBrandName(e.target.value)}
-              style={fieldStyle}
-            />
-          </label>
-        )}
-        {isOther && (
-          <label>
-            モデル名
-            <input
-              type="text"
-              maxLength={200}
-              value={otherModelName}
-              onChange={(e) => setOtherModelName(e.target.value)}
-              style={fieldStyle}
-            />
-          </label>
-        )}
+            {/* 「その他」: 名前を手で入れる（DB の長さ: ブランド 100・モデル 200 文字）。ブランドを一覧から選んでいれば、モデル名だけ */}
+            {isOther && (
+              <div className="sell-other-box">
+                {brandId === OTHER && (
+                  <label className="field">
+                    <span className="field-label">ブランド名</span>
+                    <input
+                      type="text"
+                      maxLength={100}
+                      className="input"
+                      value={otherBrandName}
+                      onChange={(e) => setOtherBrandName(e.target.value)}
+                    />
+                  </label>
+                )}
+                <label className="field">
+                  <span className="field-label">モデル名</span>
+                  <input
+                    type="text"
+                    maxLength={200}
+                    className="input"
+                    value={otherModelName}
+                    onChange={(e) => setOtherModelName(e.target.value)}
+                  />
+                </label>
+              </div>
+            )}
+          </div>
 
-        {error && (
-          <p role="alert" style={{ color: "crimson", margin: 0 }}>
-            {error}
-          </p>
-        )}
-
-        <button type="submit" disabled={uploading}>
-          次へ
-        </button>
-      </form>
-    </div>
+          <div className="form-submit sell-next">
+            {error && (
+              <p role="alert" className="error-box">
+                {error}
+              </p>
+            )}
+            <button type="submit" disabled={uploading} className="btn btn-primary sell-next-button">
+              次へ
+            </button>
+          </div>
+        </form>
+      </div>
+    </Page>
   );
 }
 
