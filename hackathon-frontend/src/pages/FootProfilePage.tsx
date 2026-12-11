@@ -1,18 +1,20 @@
-// S-09 足の情報の登録・編集（docs/03 S-09・2.3、docs/05 A-03〜A-07・A-11）
+// S-09 足の情報の登録・編集（docs/03 S-09・2.3、docs/05 A-03〜A-07・A-11・A-12）
 //
 // 入力は3つで、どれも必須:
 //   1. 足長（cm）               → A-04（saveFootProfile）
 //   2. 足幅（普通 / 幅広）       → A-04
-//   3. 普段の靴のブランドとサイズ → A-06（createReferenceShoe）。今は1人1足なので、古い靴は A-07 で消す
+//   3. 普段の靴のブランド・モデル・サイズ → A-06（createReferenceShoe）。今は1人1足なので、古い靴は A-07 で消す
+//      モデルはブランドを選ぶと A-12 で一覧を取る。「一覧にない」なら model_id は null で送る
+//      （ホームのおすすめ A-61 は、この model_id でグループを決める）
 //
 // ここへ来る道は2つあり、保存した後の進む先が違う（docs/03 2.3）:
 //   - 会員登録・ログインの流れ（state.from がある）→ from へ戻る
 //   - マイページから開いた（state.from がない）   → /mypage
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { auth } from "../api/firebase";
 import { ApiError } from "../api/client";
-import { BrandResponse, getBrands } from "../api/masters";
+import { BrandModelResponse, BrandResponse, getBrandModels, getBrands } from "../api/masters";
 import {
   createReferenceShoe,
   deleteReferenceShoe,
@@ -25,8 +27,11 @@ import { Loading, Page } from "../components/ui";
 
 const PAGE_PATH = "/mypage/foot-profile";
 
-// 普段の靴のブランドは adidas・NIKE だけ（docs/03 S-09）。A-11 は全部返すので、名前で絞る
-const REFERENCE_BRAND_NAMES = ["adidas", "nike"];
+// 普段の靴のブランドは adidas・NIKE・asics・New Balance だけ（docs/03 S-09）。A-11 は登山のブランドも返すので、名前で絞る
+const REFERENCE_BRAND_NAMES = ["adidas", "nike", "asics", "new balance"];
+
+// モデルの選択肢で「一覧にない」を表す値（model_id は null で送る）
+const MODEL_NOT_LISTED = "none";
 
 // 足長として受け付ける範囲（cm）。mm で入れてしまった（例: 265）のに気づけるようにする
 const FOOT_LENGTH_MIN = 10;
@@ -49,15 +54,45 @@ function FootProfilePage() {
   const [footLength, setFootLength] = useState("");
   const [footWidth, setFootWidth] = useState<"normal" | "wide" | "">("");
   const [brandId, setBrandId] = useState("");
+  // "" = 未選択 ／ MODEL_NOT_LISTED = 一覧にない ／ それ以外 = model_id
+  const [modelChoice, setModelChoice] = useState("");
   const [sizeLabel, setSizeLabel] = useState("");
 
   const [brands, setBrands] = useState<BrandResponse[]>([]);
+  // 選んだブランドのモデル（A-12）。読み込み中は null
+  const [models, setModels] = useState<BrandModelResponse[] | null>([]);
+  // 最後に読みに行ったブランド。ブランドを続けて変えたとき、古い返事で上書きしないため
+  const modelsFor = useRef("");
   // 今登録されている普段の靴（保存するときに、古いものを消すために覚えておく）
   const [savedShoes, setSavedShoes] = useState<ReferenceShoeResponse[]>([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // A-12 でブランドのモデルを読み込む
+  const loadModels = async (id: string) => {
+    modelsFor.current = id;
+    if (id === "") {
+      setModels([]);
+      return;
+    }
+    setModels(null);
+    try {
+      const list = await getBrandModels(Number(id));
+      if (modelsFor.current === id) setModels(list);
+    } catch (err) {
+      if (modelsFor.current !== id) return;
+      setModels([]);
+      setError(err instanceof ApiError ? err.message : "モデルの一覧を読み込めませんでした");
+    }
+  };
+
+  const handleBrandChange = (id: string) => {
+    setBrandId(id);
+    setModelChoice(""); // ほかのブランドのモデルは選べないので、選び直してもらう
+    void loadModels(id);
+  };
 
   // 開いたとき: ログインを確かめ、今の足の情報・普段の靴・ブランドの一覧を読み込む
   useEffect(() => {
@@ -90,8 +125,13 @@ function FootProfilePage() {
         if (profile.foot_length !== null) setFootLength(profile.foot_length.toFixed(1));
         if (profile.foot_width !== null) setFootWidth(profile.foot_width);
         if (shoes.length > 0) {
-          setBrandId(String(shoes[0].brand_id));
-          setSizeLabel(shoes[0].size_label);
+          const shoe = shoes[0];
+          setBrandId(String(shoe.brand_id));
+          // model_id が返らない（モデルを足す前に登録した靴）ときは、選び直してもらう
+          if (shoe.model_id === null) setModelChoice(MODEL_NOT_LISTED);
+          else if (shoe.model_id !== undefined) setModelChoice(String(shoe.model_id));
+          setSizeLabel(shoe.size_label);
+          void loadModels(String(shoe.brand_id));
         }
       } catch (err) {
         if (!active) return;
@@ -132,6 +172,10 @@ function FootProfilePage() {
       setError("普段履いている靴のブランドを選んでください");
       return;
     }
+    if (modelChoice === "") {
+      setError("普段履いている靴のモデルを選んでください（一覧になければ「一覧にない」）");
+      return;
+    }
     const size = Number(sizeLabel);
     if (sizeLabel.trim() === "" || Number.isNaN(size) || size <= 0) {
       setError("普段履いている靴のサイズを cm で入れてください（例: 27.0）");
@@ -145,10 +189,15 @@ function FootProfilePage() {
       await saveFootProfile({ foot_length: Math.round(length * 10) / 10, foot_width: footWidth });
 
       // 2. 普段の靴（今は1人1足）。前と同じなら何もしない
-      const newShoe = { brand_id: Number(brandId), size_label: size.toFixed(1) };
+      const newShoe = {
+        brand_id: Number(brandId),
+        model_id: modelChoice === MODEL_NOT_LISTED ? null : Number(modelChoice),
+        size_label: size.toFixed(1),
+      };
       const unchanged =
         savedShoes.length === 1 &&
         savedShoes[0].brand_id === newShoe.brand_id &&
+        savedShoes[0].model_id === newShoe.model_id &&
         savedShoes[0].size_label === newShoe.size_label;
       if (!unchanged) {
         // 先に足してから古いものを消す（途中で失敗しても「0足」にならないように）
@@ -243,13 +292,33 @@ function FootProfilePage() {
             <div className="foot-shoe">
               <label className="field foot-shoe-brand">
                 <span className="field-label">ブランド</span>
-                <select required className="select" value={brandId} onChange={(e) => setBrandId(e.target.value)}>
+                <select required className="select" value={brandId} onChange={(e) => handleBrandChange(e.target.value)}>
                   <option value="">選んでください</option>
                   {brands.map((b) => (
                     <option key={b.brand_id} value={b.brand_id}>
                       {b.name}
                     </option>
                   ))}
+                </select>
+              </label>
+              <label className="field foot-shoe-brand">
+                <span className="field-label">モデル</span>
+                <select
+                  required
+                  className="select"
+                  value={modelChoice}
+                  disabled={brandId === "" || models === null}
+                  onChange={(e) => setModelChoice(e.target.value)}
+                >
+                  <option value="">
+                    {brandId === "" ? "先にブランドを選んでください" : models === null ? "読み込み中…" : "選んでください"}
+                  </option>
+                  {(models ?? []).map((m) => (
+                    <option key={m.model_id} value={m.model_id}>
+                      {m.name}
+                    </option>
+                  ))}
+                  <option value={MODEL_NOT_LISTED}>一覧にない</option>
                 </select>
               </label>
               <label className="field foot-shoe-size">
