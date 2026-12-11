@@ -23,6 +23,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
     func,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -123,10 +124,16 @@ class ShoeModel(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     brand_id: Mapped[int] = mapped_column(ForeignKey("brands.id"))
     name: Mapped[str] = mapped_column(String(200))
-    model_code: Mapped[str] = mapped_column(String(50))  # 型番。タグの読み取り（F-20）の照合に使う
+    # 型番。タグの読み取り（F-20）の照合に使う。A-37 で足したモデルは、タグから読めなければ None
+    model_code: Mapped[str | None] = mapped_column(String(50))
     is_wide: Mapped[bool] = mapped_column(Boolean, server_default=false())  # 書かなければ「ワイドではない」
     # メーカーの公式画像の URL。最初の1周は集めていないので None（画面は仮の画像を出す）
     image_url: Mapped[str | None] = mapped_column(String(1000))
+    # 日本の定価（円、税込み）。予測価格（A-33）に使う。分からないモデル・A-37 で足したモデルは None
+    retail_price_jpy: Mapped[int | None] = mapped_column(Integer)
+    # 確かめたモデルなら True。A-37（出品者がタグの読み取りから足した）モデルは False（「未確認」）
+    # 書かなければ True（初期データの CSV で入れたモデルは確かめてある）
+    is_verified: Mapped[bool] = mapped_column(Boolean, server_default=true())
 
 
 class ModelPurpose(Base):
@@ -180,6 +187,8 @@ class Listing(Base):
     purchase_year: Mapped[int] = mapped_column(Integer)  # 購入年度（西暦）
     predicted_price: Mapped[int | None] = mapped_column(Integer)  # 出品時に表示した予測価格
     description: Mapped[str | None] = mapped_column(Text)  # 説明文（長くてもよいように Text）
+    item_name: Mapped[str | None] = mapped_column(String(200))  # 商品名（任意）。予測価格に使う
+    color: Mapped[str | None] = mapped_column(String(50))  # 色（任意）。予測価格に使う
     # on_sale（出品中）／ sold（売れた）／ deleted（削除）。書かなければ on_sale
     status: Mapped[str] = mapped_column(String(10), server_default="on_sale")
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
@@ -234,3 +243,26 @@ class FitReport(Base):
     foot_length_at_report: Mapped[float] = mapped_column(CM)
     foot_width_at_report: Mapped[str] = mapped_column(String(10))  # normal ／ wide
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class ModelCluster(Base):
+    """好みのグループ（docs/04 model_clusters）。教師なし学習の結果を手順ファイルで入れる"""
+
+    __tablename__ = "model_clusters"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)  # グループの番号（例: 1〜8）
+    name: Mapped[str] = mapped_column(String(50))  # 画面に出す名前（例:「Samba・Gazelle 系」）
+
+
+class ModelClusterWeight(Base):
+    """グループごとの、モデルの重み（docs/04 model_cluster_weights）
+
+    2つの列の組み合わせが主キー。会員のグループは、普段の靴のモデルの weight がいちばん大きいもの（A-61）
+    """
+
+    __tablename__ = "model_cluster_weights"
+
+    cluster_id: Mapped[int] = mapped_column(ForeignKey("model_clusters.id"), primary_key=True)
+    model_id: Mapped[int] = mapped_column(ForeignKey("shoe_models.id"), primary_key=True)
+    # そのグループの人がそのモデルをどれだけよく見るか（大きいほどよく見る）
+    weight: Mapped[float] = mapped_column(Numeric(6, 4, asdecimal=False))
