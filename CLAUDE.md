@@ -22,7 +22,7 @@
 | バックエンド | Python → Cloud Run にデプロイ |
 | DB | Cloud SQL（MySQL） |
 | 認証 | Firebase Authentication |
-| AI API | Google Gemini API |
+| AI API | OpenAI API（2026-12-11 に Gemini から変更。`docs/05_api.md` 1.2） |
 
 ---
 
@@ -51,7 +51,7 @@
 | `docs/05_api.md` | API 設計（API ID: A-xx）。**フロントとバックのやり取りの形はここで決める** |
 | `docs/06_architecture.md` | システム構成 |
 | `docs/07_ml.md` | 機械学習の全体（課題の要件との対応、3 チャットの間の受け渡し、未決事項）。**書くのは ②b 機械学習 全体** |
-| `docs/07a_ml_condition.md` | 教師あり 1段目: 状態予測（履き口のダメージ評価、Gemini 判定との比較）。**書くのは ②b-1** |
+| `docs/07a_ml_condition.md` | 教師あり 1段目: 状態予測（履き口のダメージ評価、AI 判定との比較、A-38 の受け渡し物）。**書くのは ②b-1** |
 | `docs/07b_ml_price.md` | 教師あり 2段目: 状態 → 価格（定価に対する割合、MerRec での価格予測、A-33 で使うモデル）。**書くのは ②b-2** |
 | `docs/07c_ml_grouping.md` | 教師なし: 閲覧記録から靴モデル・会員をグループに分ける（おすすめに使う）。**書くのは ②b-3** |
 | `docs/08_progress.md` | 進捗（今どの Phase か、作業ごとの状態、見つかった問題）。書くのは設計相談チャット |
@@ -136,10 +136,11 @@
 | チャット | 扱うこと | 書く docs | `hackathon-data/` で書く場所 |
 |---|---|---|---|
 | ②b 機械学習 全体 | 全体の俯瞰。課題の要件との対応、**3 チャットの間の受け渡し**、未決事項、3 チャットの進み具合 | `07_ml.md` | 下の「共有物」（変えるときだけ） |
-| ②b-1 状態予測（教師あり 1段目） | 履き口のダメージ評価（自前写真の CNN）、Gemini 判定との比較 | `07a_ml_condition.md` | `hakiguti/`, `shoes_photo_hakiguti/`, `patch_labels*.csv`, `scripts/hakiguti_*.py`, `colab/hakiguti_*` |
-| ②b-2 価格予測（教師あり 2段目） | 状態 → 定価の割合、MerRec での価格予測（LightGBM）、A-33 で使うモデル | `07b_ml_price.md` | `ml/`（`explore/` 以外）, `stats/`, `item_level*.pkl`, `models*.csv`, `size_charts*.csv`, `scripts/make_*_dataset.py` |
+| ②b-1 状態予測（教師あり 1段目） | 履き口のダメージ評価（自前写真の CNN）、AI 判定との比較、A-38 の受け渡し物 | `07a_ml_condition.md` | `hakiguti/`, `shoes_photo_hakiguti/`, `patch_labels*.csv`, `scripts/hakiguti_*.py`, `colab/hakiguti_*`, `ml/deliver/a38/` |
+| ②b-2 価格予測（教師あり 2段目） | 状態 → 定価の割合、MerRec での価格予測（LightGBM）、A-33 で使うモデル | `07b_ml_price.md` | `ml/`（`explore/`・`deliver/a38/` 以外）, `stats/`, `item_level*.pkl`, `models*.csv`, `size_charts*.csv`, `scripts/make_*_dataset.py` |
 | ②b-3 グループ分け（教師なし） | 閲覧記録から靴モデル・会員をグループに分け、おすすめに使う | `07c_ml_grouping.md` | `ml/grouping/`（新しく作る） |
 
+- **アプリへの受け渡し物**: `ml/deliver/<API名>/` は、その受け渡し物を作るチャットが書く（`a33` は ②b-2、`a38` は ②b-1）。back はここから `api/ml/<API名>/` にそのまま写す（3.6）
 - **共有物**（4つとも読むだけ）: `subset/`（MerRec の元データ）, `mlenv/`（Python の環境）, `ml/explore/`（街歩き 36 モデルの見分け方など）
   - 変えたいときは ②b 全体に頼む。②b 全体が、ほかの2チャットに影響がないか確かめてから変える
 - **上の表にないもの**（`dl/`, `venv/`, 前の調査の `scripts/` など）: 読むだけ。新しい置き場所が必要なときは ②b 全体が決める
@@ -215,7 +216,8 @@
 | `src/components/`（既存の部品） | front 共通 | 使うだけ。変えたいときは共通チャットへ |
 | `src/components/`（新しい部品） | 作ったチャット | 自分のページだけで使う部品なら新しく作ってよい |
 | `src/api/`（呼び出しの土台：送り先 URL・認証トークンの付け方など） | front 共通 | 使うだけ |
-| `src/api/`（各 A-xx を呼ぶ関数） | 担当ページのチャット | 自分の担当 API の関数だけ足してよい |
+| `src/api/`（各 A-xx を呼ぶ関数） | 担当ページのチャット | 自分の担当 API の関数だけ足してよい。**`listings.ts` は S-12・S-13 が触るので、自分の関数のすぐ下に足す**（ファイルの最後に足さない） |
+| `src/api/ai.ts`（A-32・A-38） | front 共通 | 使うだけ |
 | `src/App.tsx`（URL とページの対応表） | front 共通 | 自分のページの `<Route>` を1行足すことだけしてよい |
 | `src/index.tsx`, `*.css`, `package.json` | front 共通 | 変えない |
 
@@ -256,7 +258,8 @@ front チャットと同じルールで動く。
 | back 2.1 会員・足の情報 | A-01〜A-07 | users, foot_profiles, reference_shoes |
 | back 2.2 マスタ | A-11〜A-14 | brands, shoe_models, purposes, condition_ranks |
 | back 2.3 検索・閲覧 | A-21〜A-23 | shoe_models, size_charts, listings, listing_images, fit_reports, price_evaluations |
-| back 2.4 出品 | A-31〜A-36（＋`05` 1.2 Gemini、`02b`、A-33 の予測は `07_ml`・`07b`） | listings, listing_images, price_evaluations |
+| back 2.4 出品 | A-31, A-33〜A-37（＋`02b`、A-33 の予測は `07_ml`・`07b`） | listings, listing_images, price_evaluations |
+| back 2.4b AI | A-32, A-38（`05` 2.4b・1.2 OpenAI、A-38 は `07_ml`・`07a`。ファイルは `ai.py`） | ― |
 | back 2.5 購入・取引 | A-41〜A-45 | orders, listings, fit_reports |
 | back 2.6 マイページ | A-51, A-52 | listings, orders |
 | back 2.7 機械学習 | A-61（テーマが決まってから） | ― |
@@ -273,6 +276,7 @@ front チャットと同じルールで動く。
 | `api/schemas.py`（全体で使う型） | back 共通 | 使うだけ |
 | `api/main.py` の `V1_ROUTERS` | back 共通 | **自分の router を足すことだけしてよい**（`import` の1行と、`V1_ROUTERS` への1件） |
 | `api/main.py`（それ以外）, `database.py`, `errors.py`, `auth.py` | back 共通 | 使うだけ |
+| `api/ml/<API名>/`（機械学習の受け渡し物） | その API のチャット（`a33` は back 2.4、`a38` は back 2.4b） | `hackathon-data/ml/deliver/<API名>/` から**そのまま写す。中身は手で直さない**。直したいときは Keigo を通して作った ②b に頼み、作り直してもらって写し直す |
 | `api/models.py`, `alembic.ini`, `migrations/` | back 共通 | 変えない（↓） |
 | `Dockerfile`, `requirements.txt`, `compose.yaml` | back 共通 | 変えない |
 
@@ -365,6 +369,27 @@ front チャットと同じルールで動く。
 
 - 画面の見た目は Claude からは確かめられないことがある。そのときは「見た目は未確認」と報告する
 - `docs/08_progress.md` の「完了」は、実際に動かして確かめたものだけに付ける（08 の決まり）
+
+### 同じ作業フォルダで同時に動くとき（back）
+
+back のチャットは、みんな `/home/keigo/hackathon`（`hackathon-backend` ブランチ）を**同時に**使う。ほかのチャットの作りかけを消さないため、次を守る。
+
+- **使わない git の操作**: `git stash`・`git checkout -- <ファイル>`・`git restore`・`git reset`・`git commit -a`・`git add .`・`git add -A`
+  - 理由: どれも、ほかのチャットがまだコミットしていない変更まで消したり、巻き込んだりする
+- コミットは Keigo の OK のあと、**自分の担当ファイルを名前で指定して** `git add` する（例: `git add hackathon-backend/api/routers/ai.py`）
+- **push は Keigo が行う**（push すると本番に出るため。1つずつ push し、そのあと本番で `curl` して確かめる）
+- `api/schemas.py`・`api/main.py` は、自分の API の行だけを自分の見出しの場所に足す。ほかの行の並べ替え・整形をしない
+- 手元の API（port 8000）は**1つだけ**動かす。動いていればそれを使い、止めない
+  - `--reload` なので、ほかのチャットの作りかけで一瞬エラーになることがある。少し待ってからやり直す
+
+### 作業を始めるとき（front）
+
+- front のチャットは、ページごとの作業フォルダ・ブランチで動く。**始める前に `git merge origin/main`** をして、main の docs と最新のコードを取り込む。そのあと5章の docs 確認をする
+
+### 締め切り（発表の時刻から数える）
+
+- **発表の3時間前**: 新しい機能は止める。main・`hackathon-backend` に入っていない作業は入れない。あとはバグ直しだけ
+- **発表の2時間前から**: デモの準備（デモの出品と、通しの確認）
 
 ### 担当外のことが出てきたとき
 
