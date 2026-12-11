@@ -79,28 +79,43 @@ async def save_foot_profile(
 # ===== 普段の靴（A-05〜A-07） =====
 
 
-async def get_reference_shoes(db: AsyncSession, user: User) -> list[tuple[ReferenceShoe, str]]:
-    """A-05 普段の靴の一覧（靴とブランド名の組）"""
+async def get_reference_shoes(
+    db: AsyncSession, user: User
+) -> list[tuple[ReferenceShoe, str, str | None]]:
+    """A-05 普段の靴の一覧（靴・ブランド名・モデル名の組。モデル名は model_id がなければ None）"""
     return await users_repository.find_reference_shoes(db, user.id)
 
 
 async def create_reference_shoe(
-    db: AsyncSession, user: User, brand_id: int, size_label: str
-) -> tuple[ReferenceShoe, str]:
+    db: AsyncSession, user: User, brand_id: int, model_id: int | None, size_label: str
+) -> tuple[ReferenceShoe, str, str | None]:
     """A-06 普段の靴を追加する
 
     - ないブランドの ID なら 400 VALIDATION_ERROR（送った値が正しくないため）
-    - size_cm はブランド共通のサイズ表から写す。表にないサイズなら None（docs/04 reference_shoes）
+    - model_id を送ったら、そのモデルが brand_id のブランドのものかを確かめる。
+      ないモデル・別のブランドのモデルなら 400 VALIDATION_ERROR（docs/05 3章）
+    - model_id は「一覧にない」なら None のまま保存する。おすすめ（A-61）のグループはこれで決まる
+    - size_cm は、そのモデル独自のサイズ表があればそれ、なければブランド共通の表から写す。
+      どちらにもないサイズなら None（docs/04 reference_shoes）
     - 件数は制限しない（1人1足かは画面で確かめる。docs/05 3章）
     """
     brand = await masters_repository.find_brand(db, brand_id)
     if brand is None:
         raise AppError(400, "VALIDATION_ERROR", "入力が正しくありません（body.brand_id）")
 
-    size_cm = await users_repository.find_brand_size_cm(db, brand_id, size_label)
-    shoe = await users_repository.add_reference_shoe(db, user.id, brand_id, size_label, size_cm)
+    model_name: str | None = None
+    if model_id is not None:
+        model = await users_repository.find_shoe_model(db, model_id)
+        if model is None or model.brand_id != brand_id:
+            raise AppError(400, "VALIDATION_ERROR", "入力が正しくありません（body.model_id）")
+        model_name = model.name
+
+    size_cm = await users_repository.find_size_cm(db, brand_id, model_id, size_label)
+    shoe = await users_repository.add_reference_shoe(
+        db, user.id, brand_id, model_id, size_label, size_cm
+    )
     await db.commit()
-    return shoe, brand.name
+    return shoe, brand.name, model_name
 
 
 async def delete_reference_shoe(db: AsyncSession, user: User, reference_shoe_id: int) -> None:

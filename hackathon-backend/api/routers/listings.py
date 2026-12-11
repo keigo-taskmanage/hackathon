@@ -1,4 +1,4 @@
-# 2.4 出品（A-31・A-33〜A-36）の API の窓口（docs/05 2.4, 2.8, 3章）
+# 2.4 出品（A-31・A-33〜A-37）の API の窓口（docs/05 2.4, 2.8, 3章）
 # URL の先頭の /api/v1 は main.py でまとめて付けるので、ここには書かない（docs/05 1.8）
 # どれもログインが「必要」（docs/05 2.4）。get_current_user は、未ログインなら 401 を返す
 
@@ -14,6 +14,8 @@ from api.schemas import (
     ListingCreateResponse,
     ListingDetailResponse,
     ListingUpdateRequest,
+    ModelCreateRequest,
+    ModelCreateResponse,
     PricePredictionRequest,
     PricePredictionResponse,
 )
@@ -40,7 +42,7 @@ async def predict_price(
     user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> PricePredictionResponse:
-    """A-33 予測価格（最初の1周は仮の計算）"""
+    """A-33 予測価格（学習したモデルで計算する。docs/07b 6章）"""
     predicted_price = await listings_service.predict_price(db, request)
     return PricePredictionResponse(predicted_price=predicted_price)
 
@@ -76,3 +78,23 @@ async def delete_listing(
     """A-36 出品を削除する（status を deleted にする）"""
     await listings_service.delete_listing(db, user, listing_id)
     return Response(status_code=204)
+
+
+@router.post("/models", response_model=ModelCreateResponse, status_code=201)
+async def create_model(
+    request: ModelCreateRequest,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+) -> ModelCreateResponse:
+    """A-37 新しいモデルを足す（未確認）。新しく足したら 201、同じモデルがすでにあれば 200"""
+    model, created = await listings_service.create_model(db, request)
+    if not created:
+        response.status_code = 200
+    return ModelCreateResponse(
+        model_id=model.id,
+        brand_id=model.brand_id,
+        name=model.name,
+        model_code=model.model_code,
+        is_verified=model.is_verified,
+    )

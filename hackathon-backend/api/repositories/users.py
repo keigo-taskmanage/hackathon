@@ -5,7 +5,7 @@
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from api.models import Brand, FootProfile, ReferenceShoe, SizeChart, User
+from api.models import Brand, FootProfile, ReferenceShoe, ShoeModel, SizeChart, User
 
 # ===== 会員（A-01, A-02） =====
 
@@ -48,15 +48,20 @@ async def add_foot_profile(
 
 async def find_reference_shoes(
     db: AsyncSession, user_id: int
-) -> list[tuple[ReferenceShoe, str]]:
-    """その会員の普段の靴を、ブランド名と一緒に全部取る。足した順"""
+) -> list[tuple[ReferenceShoe, str, str | None]]:
+    """その会員の普段の靴を、ブランド名・モデル名と一緒に全部取る。足した順
+
+    モデルは「一覧にない」（model_id が None）こともあるので、外部結合（outerjoin）にする。
+    そのときのモデル名は None
+    """
     result = await db.execute(
-        select(ReferenceShoe, Brand.name)
+        select(ReferenceShoe, Brand.name, ShoeModel.name)
         .join(Brand, ReferenceShoe.brand_id == Brand.id)
+        .outerjoin(ShoeModel, ReferenceShoe.model_id == ShoeModel.id)
         .where(ReferenceShoe.user_id == user_id)
         .order_by(ReferenceShoe.id)
     )
-    return [(shoe, brand_name) for shoe, brand_name in result.all()]
+    return [(shoe, brand_name, model_name) for shoe, brand_name, model_name in result.all()]
 
 
 async def find_reference_shoe(db: AsyncSession, reference_shoe_id: int) -> ReferenceShoe | None:
@@ -64,11 +69,33 @@ async def find_reference_shoe(db: AsyncSession, reference_shoe_id: int) -> Refer
     return await db.get(ReferenceShoe, reference_shoe_id)
 
 
-async def find_brand_size_cm(db: AsyncSession, brand_id: int, size_label: str) -> float | None:
-    """ブランド共通のサイズ表（model_id が None の行）から、表記サイズの cm を探す。なければ None
+async def find_shoe_model(db: AsyncSession, model_id: int) -> ShoeModel | None:
+    """靴のモデルを1つ取る。なければ None"""
+    return await db.get(ShoeModel, model_id)
 
-    普段の靴はモデルを選ばないので、ブランド共通の表だけを見る（docs/04 reference_shoes）
+
+async def find_size_cm(
+    db: AsyncSession, brand_id: int, model_id: int | None, size_label: str
+) -> float | None:
+    """表記サイズの cm をサイズ表から探す。なければ None（docs/04 reference_shoes）
+
+    model_id があり、そのモデル独自の表にそのサイズがあればそれを使う。
+    なければブランド共通の表（model_id が None の行）を見る
     """
+    if model_id is not None:
+        result = await db.execute(
+            select(SizeChart.size_cm)
+            .where(
+                SizeChart.brand_id == brand_id,
+                SizeChart.model_id == model_id,
+                SizeChart.size_label == size_label,
+            )
+            .limit(1)
+        )
+        size_cm = result.scalar_one_or_none()
+        if size_cm is not None:
+            return size_cm
+
     result = await db.execute(
         select(SizeChart.size_cm)
         .where(
@@ -82,10 +109,21 @@ async def find_brand_size_cm(db: AsyncSession, brand_id: int, size_label: str) -
 
 
 async def add_reference_shoe(
-    db: AsyncSession, user_id: int, brand_id: int, size_label: str, size_cm: float | None
+    db: AsyncSession,
+    user_id: int,
+    brand_id: int,
+    model_id: int | None,
+    size_label: str,
+    size_cm: float | None,
 ) -> ReferenceShoe:
     """普段の靴を1足足す"""
-    shoe = ReferenceShoe(user_id=user_id, brand_id=brand_id, size_label=size_label, size_cm=size_cm)
+    shoe = ReferenceShoe(
+        user_id=user_id,
+        brand_id=brand_id,
+        model_id=model_id,
+        size_label=size_label,
+        size_cm=size_cm,
+    )
     db.add(shoe)
     await db.flush()
     return shoe

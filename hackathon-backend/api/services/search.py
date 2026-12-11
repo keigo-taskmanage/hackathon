@@ -204,6 +204,7 @@ async def get_listing(
     # 「その他」の出品とモデルの出品で、名前・用途・サイズ表の取り方が違う
     foot_length_min = foot_length_max = None
     is_my_fit = None
+    is_model_verified = None
     if listing.model_id is None:
         brand_name = listing.other_brand_name or ""
         model_name = listing.other_model_name or ""
@@ -214,6 +215,7 @@ async def get_listing(
     else:
         model, brand_name = await search_repository.find_model_with_brand(db, listing.model_id)
         model_name = model.name
+        is_model_verified = model.is_verified
         purpose_names = (
             await search_repository.find_purpose_names_by_models(db, [model.id])
         ).get(model.id, [])
@@ -241,7 +243,10 @@ async def get_listing(
         condition_rank=listing.condition_rank,
         price=listing.price,
         purchase_year=listing.purchase_year,
+        item_name=listing.item_name,
+        color=listing.color,
         description=listing.description,
+        is_model_verified=is_model_verified,
         status=listing.status,
         seller_nickname=seller.nickname if seller else "",
         is_mine=user is not None and user.id == listing.seller_id,
