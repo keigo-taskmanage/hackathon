@@ -2,6 +2,7 @@
 //
 // S-12（/sell）でモデルとサイズタグの写真を決めてから、ここへ来る。受け取るもの（state）:
 //   model_id（「その他」なら null）・other_brand_name・other_model_name・size_tag_image_url
+//   size_label・color（S-12 でタグから読み取れたときだけ。最初から入れておく。なければ null）
 // state がない（再読み込み・URL を直接開いた）ときは /sell へ戻す
 //
 // 入力欄と入力の確かめは、S-15（出品の編集）と同じ部品 ListingForm を使う
@@ -21,15 +22,29 @@ type SellState = {
   other_brand_name: string | null;
   other_model_name: string | null;
   size_tag_image_url: string;
+  size_label: string | null;
+  color: string | null;
 };
+
+// 読み取った文字（size_label・color）。空や文字でないものは null
+function readText(value: unknown): string | null {
+  return typeof value === "string" && value.trim() !== "" ? value.trim() : null;
+}
 
 // location.state が S-12 から渡された形になっているかを確かめる。違えば null
 function readSellState(state: unknown): SellState | null {
   if (!state || typeof state !== "object") return null;
   const s = state as Record<string, unknown>;
   if (typeof s.size_tag_image_url !== "string" || s.size_tag_image_url === "") return null;
+  const read = { size_label: readText(s.size_label), color: readText(s.color) };
   if (typeof s.model_id === "number") {
-    return { model_id: s.model_id, other_brand_name: null, other_model_name: null, size_tag_image_url: s.size_tag_image_url };
+    return {
+      model_id: s.model_id,
+      other_brand_name: null,
+      other_model_name: null,
+      size_tag_image_url: s.size_tag_image_url,
+      ...read,
+    };
   }
   // 「その他」: ブランド名とモデル名がどちらも入っていること
   if (
@@ -42,6 +57,7 @@ function readSellState(state: unknown): SellState | null {
       other_brand_name: s.other_brand_name.trim(),
       other_model_name: s.other_model_name.trim(),
       size_tag_image_url: s.size_tag_image_url,
+      ...read,
     };
   }
   return null;
@@ -97,6 +113,16 @@ function SellDetailsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // S-12 で読み取ったサイズ。モデルがあるときは、サイズ表にあるときだけ入れる（選択欄にない値は入れられないため）
+  const readSizeLabel =
+    sell === null || sell.size_label === null
+      ? undefined
+      : model === null
+        ? sell.size_label
+        : model.size_chart.some((row) => row.size_label === sell.size_label)
+          ? sell.size_label
+          : undefined;
+
   // 「出品する」: 入力の確かめは ListingForm が済ませている。失敗したら投げれば、ListingForm がメッセージを出す
   const handleSubmit = async (values: ListingFormValues) => {
     if (sell === null) return;
@@ -143,6 +169,7 @@ function SellDetailsPage() {
               : null
           }
           sizeTagImageUrl={sell.size_tag_image_url}
+          initial={{ size_label: readSizeLabel, color: sell.color }}
           submitLabel="出品する"
           submittingLabel="出品中…"
           onSubmit={handleSubmit}

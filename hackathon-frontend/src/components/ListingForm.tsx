@@ -3,11 +3,12 @@
 //
 // 入力:
 //   表記サイズ … モデルのサイズ表（A-22 の size_chart）から選ぶ。選ぶと cm を出す。「その他」は自由入力で cm は出さない
+//   商品名・色 … 任意。予測価格（A-33）にも送る。色は S-12 で読み取った色を initial で最初に入れておける
 //   状態 A〜D  … 売り手が選ぶ（A-14）
 //   写真       … サイズタグとは別に 3〜9 枚。選んだらすぐ1枚ずつ A-31 でアップロードする
 //   購入年度   … 西暦の年
 //   用途       … モデルの用途を出すだけ。「その他」のときだけ1つ選ぶ（A-13）
-//   価格       … サイズと状態がそろったら A-33 で予測価格を出す
+//   価格       … サイズと状態がそろったら A-33 で予測価格を出す（商品名・色も送る）
 //   説明文     … 任意
 //
 // 使い方（S-15 の例）:
@@ -38,10 +39,20 @@ const IMAGES_MIN = 3;
 const IMAGES_MAX = 9;
 // 「その他」の表記サイズの文字数の上限（docs/05 A-34）
 const SIZE_LABEL_MAX = 20;
+// 商品名・色の文字数の上限（docs/05 A-34）
+const ITEM_NAME_MAX = 200;
+const COLOR_MAX = 50;
 // 購入年度として受け付けるいちばん古い年（打ち間違いに気づけるようにするための目安）
 const PURCHASE_YEAR_MIN = 1980;
 // 「その他」の表記サイズを打っている途中で、毎回 A-33 を呼ばないように待つ時間（ミリ秒）
+// 商品名・色を打っている途中も同じ
 const PREDICT_WAIT_MS = 500;
+
+// 空白だけなら null にする（任意の欄を送るとき）
+function orNull(text: string): string | null {
+  const t = text.trim();
+  return t === "" ? null : t;
+}
 
 // 「出品する」を押して、入力の確かめが通ったときに onSubmit へ渡す値
 // A-34 / A-35 の項目のうち、この部品で入力するもの（項目名も同じ）
@@ -54,6 +65,8 @@ export type ListingFormValues = {
   price: number; // 円
   predicted_price: number | null; // 画面に出した予測価格（取れなかったときは null）。A-35 では送らない
   description: string | null; // 空なら null
+  item_name: string | null; // 商品名。空なら null
+  color: string | null; // 色。空なら null
 };
 
 // 最初に入れておく値（S-15 で今の出品の中身を入れる）。どれも省いてよい
@@ -65,6 +78,8 @@ export type ListingFormInitial = {
   other_purpose_id?: number | null;
   price?: number;
   description?: string | null;
+  item_name?: string | null;
+  color?: string | null; // S-13 では S-12 で読み取った色（state.color）
 };
 
 export type ListingFormProps = {
@@ -119,6 +134,11 @@ function ListingForm({
   );
   const [price, setPrice] = useState(initial.price !== undefined ? String(initial.price) : "");
   const [description, setDescription] = useState(initial.description ?? "");
+  const [itemName, setItemName] = useState(initial.item_name ?? "");
+  const [color, setColor] = useState(initial.color ?? "");
+  // 予測価格に使う商品名・色。打ち終わるまで少し待ってから入れる（1文字ごとに A-33 を呼ばないため）
+  const [predictItemName, setPredictItemName] = useState(orNull(initial.item_name ?? ""));
+  const [predictColor, setPredictColor] = useState(orNull(initial.color ?? ""));
 
   // 予測価格（A-33）
   const [predicted, setPredicted] = useState<number | null>(null);
@@ -153,7 +173,16 @@ function ListingForm({
     };
   }, []);
 
-  // サイズと状態がそろったら、予測価格（A-33）を取り直す
+  // 商品名・色を打ち終わったら（少し待ってから）、予測価格に使う値を入れ替える
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setPredictItemName(orNull(itemName));
+      setPredictColor(orNull(color));
+    }, PREDICT_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [itemName, color]);
+
+  // サイズと状態がそろったら、予測価格（A-33）を取り直す。商品名・色が変わったときも取り直す
   useEffect(() => {
     if (sizeLabel.trim() === "" || conditionRank === "") {
       setPredicted(null);
@@ -170,6 +199,8 @@ function ListingForm({
           model_id: modelId,
           size_label: sizeLabel.trim(),
           condition_rank: conditionRank,
+          item_name: predictItemName,
+          color: predictColor,
         });
         if (!active) return;
         setPredicted(res.predicted_price);
@@ -186,7 +217,7 @@ function ListingForm({
       active = false;
       clearTimeout(timer);
     };
-  }, [sizeLabel, conditionRank, modelId, isOther]);
+  }, [sizeLabel, conditionRank, modelId, isOther, predictItemName, predictColor]);
 
   // 写真を選んだとき: 1枚ずつ A-31 でアップロードする
   const handlePhotoSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -295,7 +326,9 @@ function ListingForm({
         other_purpose_id: isOther ? Number(purposeId) : null,
         price: priceValue,
         predicted_price: predicted,
-        description: description.trim() === "" ? null : description.trim(),
+        description: orNull(description),
+        item_name: orNull(itemName),
+        color: orNull(color),
       });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : "予期しないエラー");
@@ -367,6 +400,30 @@ function ListingForm({
           </label>
           {chartRow !== null && <p className="lf-size-cm num">このサイズは {chartRow.size_cm.toFixed(1)} cm です</p>}
         </div>
+
+        {/* 商品名・色（任意） */}
+        <label className="field">
+          <span className="field-label">商品名（任意）</span>
+          <input
+            type="text"
+            maxLength={ITEM_NAME_MAX}
+            placeholder="例: Samba OG ホワイト/ブラック（色・コラボ名なども）"
+            className="input"
+            value={itemName}
+            onChange={(e) => setItemName(e.target.value)}
+          />
+        </label>
+        <label className="field">
+          <span className="field-label">色（任意）</span>
+          <input
+            type="text"
+            maxLength={COLOR_MAX}
+            placeholder="例: ホワイト/ブラック"
+            className="input"
+            value={color}
+            onChange={(e) => setColor(e.target.value)}
+          />
+        </label>
 
         {/* 状態 */}
         <fieldset className="form-fieldset">
