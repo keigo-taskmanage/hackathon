@@ -116,7 +116,13 @@ test("モデルあり: サイズを選ぶと cm を出し、予測価格を価�
 
   userEvent.click(screen.getByLabelText("B"));
   expect(await screen.findByText("9,500 円")).toBeInTheDocument();
-  expect(mockPredictPrice).toHaveBeenLastCalledWith({ model_id: 10, size_label: "26.5", condition_rank: "B" });
+  expect(mockPredictPrice).toHaveBeenLastCalledWith({
+    model_id: 10,
+    size_label: "26.5",
+    condition_rank: "B",
+    item_name: null,
+    color: null,
+  });
   expect(screen.getByLabelText("価格（円）")).toHaveValue(9500);
 
   await uploadPhotos(3);
@@ -141,6 +147,8 @@ test("モデルあり: サイズを選ぶと cm を出し、予測価格を価�
     predicted_price: 9500,
     purchase_year: 2023,
     description: "2シーズン使用しました",
+    item_name: null,
+    color: null,
     image_urls: ["https://example.com/1.jpg", "https://example.com/2.jpg", "https://example.com/3.jpg"],
     size_tag_image_url: TAG_URL,
   });
@@ -157,7 +165,13 @@ test("その他: サイズは自由入力、用途を1つ選び、model_id を n
   // 打ち終わってから少し待って A-33 を呼ぶ
   expect(await screen.findByText("9,500 円")).toBeInTheDocument();
   expect(mockPredictPrice).toHaveBeenCalledTimes(1);
-  expect(mockPredictPrice).toHaveBeenCalledWith({ model_id: null, size_label: "27.0", condition_rank: "C" });
+  expect(mockPredictPrice).toHaveBeenCalledWith({
+    model_id: null,
+    size_label: "27.0",
+    condition_rank: "C",
+    item_name: null,
+    color: null,
+  });
 
   await uploadPhotos(3);
   userEvent.type(screen.getByLabelText("購入年度（西暦）"), "2020");
@@ -217,4 +231,56 @@ test("出品に失敗したら、API のメッセージを出してこの画面�
 
   expect(await screen.findByRole("alert")).toHaveTextContent("入力が正しくありません（body.price）");
   expect(screen.getByRole("button", { name: "出品する" })).toBeEnabled();
+});
+
+test("S-12 で読み取ったサイズ・色を最初に入れ、商品名・色を予測価格と出品に送る", async () => {
+  renderPage({
+    model_id: 10,
+    other_brand_name: null,
+    other_model_name: null,
+    size_tag_image_url: TAG_URL,
+    size_label: "26.5",
+    color: "ホワイト/ブラック",
+  });
+  expect(await screen.findByText("登山靴モデルA")).toBeInTheDocument();
+  expect(screen.getByLabelText("表記サイズ")).toHaveValue("26.5");
+  expect(screen.getByLabelText("色（任意）")).toHaveValue("ホワイト/ブラック");
+
+  userEvent.click(screen.getByLabelText("B"));
+  await screen.findByText("9,500 円");
+  expect(mockPredictPrice).toHaveBeenLastCalledWith({
+    model_id: 10,
+    size_label: "26.5",
+    condition_rank: "B",
+    item_name: null,
+    color: "ホワイト/ブラック",
+  });
+
+  // 商品名を打つと、打ち終わってから予測価格を取り直す
+  userEvent.type(screen.getByLabelText("商品名（任意）"), "  限定カラー ");
+  await waitFor(() =>
+    expect(mockPredictPrice).toHaveBeenLastCalledWith(expect.objectContaining({ item_name: "限定カラー" }))
+  );
+
+  await uploadPhotos(3);
+  userEvent.type(screen.getByLabelText("購入年度（西暦）"), "2023");
+  userEvent.click(screen.getByRole("button", { name: "出品する" }));
+  expect(await screen.findByRole("heading", { name: "S-14 出品完了" })).toBeInTheDocument();
+  expect(mockCreateListing).toHaveBeenCalledWith(
+    expect.objectContaining({ item_name: "限定カラー", color: "ホワイト/ブラック", size_label: "26.5" })
+  );
+});
+
+test("S-12 のサイズがサイズ表にないときは入れない", async () => {
+  renderPage({
+    model_id: 10,
+    other_brand_name: null,
+    other_model_name: null,
+    size_tag_image_url: TAG_URL,
+    size_label: "30.0",
+    color: null,
+  });
+  expect(await screen.findByText("登山靴モデルA")).toBeInTheDocument();
+  expect(screen.getByLabelText("表記サイズ")).toHaveValue("");
+  expect(screen.getByLabelText("色（任意）")).toHaveValue("");
 });
