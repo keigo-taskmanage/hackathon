@@ -3,15 +3,19 @@
   上から
   - ヒーロー（ロゴ・キャッチコピー・出品するボタン）
   - クイック検索（キーワード・状態 A〜D・「サイズに合う靴だけ表示」）→ 押すと S-02（/search?…）へ
+  - あなたへのおすすめ（A-61）。ログインしていて、グループが決まり、出品が1件以上あるときだけ
   - 用途から探す（6つ）
 */
 import { FormEvent, ReactNode, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { onAuthStateChanged } from "firebase/auth";
 import logo from "../S-buy_Rogo.png";
 import { ApiError } from "../api/client";
+import { auth } from "../api/firebase";
 import { getPurposes, PurposeResponse } from "../api/masters";
+import { getRecommendations, RecommendationItem, RecommendationResponse } from "../api/recommendations";
 import { ConditionRank, ModelSearchParams, toSearchQuery } from "../api/search";
-import { ErrorMessage, Loading, Page } from "../components/ui";
+import { ErrorMessage, Loading, NoPhoto, Page } from "../components/ui";
 
 const CONDITIONS: ConditionRank[] = ["A", "B", "C", "D"];
 
@@ -86,6 +90,9 @@ function HomePage() {
       {/* クイック検索（docs/03 S-01、docs/11 S-01 の 2） */}
       <QuickSearch />
 
+      {/* あなたへのおすすめ（docs/03 S-01、F-15、A-61） */}
+      <Recommendations />
+
       {/* 用途の選択肢（docs/03 S-01、docs/08 の 3-6） */}
       <section className="home-purposes">
         <h2 className="h2 mt-0">用途から探す</h2>
@@ -153,6 +160,78 @@ function QuickSearch() {
         検索
       </button>
     </form>
+  );
+}
+
+// あなたへのおすすめ（docs/03 S-01、docs/05 A-61）
+// 出すのは「ログインしている」「cluster_id がある（グループが決まった）」「items が1件以上」のときだけ。
+// それ以外（未ログイン・グループなし・0件・失敗）は、この欄ごと出さない
+// （おすすめは「あればうれしい」欄なので、失敗してもホームの他の部分を邪魔しない）
+function Recommendations() {
+  const [data, setData] = useState<RecommendationResponse | null>(null);
+
+  useEffect(() => {
+    // Firebase の設定がない（ログインが使えない）ときは何もしない
+    if (!auth) return;
+    // ログインした・ログアウトしたときに毎回呼ばれる（ヘッダーのログアウトにもついていく）
+    let current = 0;
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      const myTurn = ++current; // 古い返事が後から来ても上書きしないための番号
+      setData(null);
+      if (!user) return;
+      try {
+        const res = await getRecommendations();
+        if (myTurn === current) setData(res);
+      } catch {
+        // 失敗したら欄を出さないだけ（上のコメント）
+      }
+    });
+    return () => {
+      current = -1; // 画面を離れた後に返事が来ても setData しない
+      unsubscribe();
+    };
+  }, []);
+
+  if (data === null || data.cluster_id === null || data.items.length === 0) {
+    return null;
+  }
+
+  return (
+    <section className="home-recommendations" style={{ marginTop: "var(--space-8)" }}>
+      <h2 className="h2 mt-0">あなたへのおすすめ</h2>
+      {data.cluster_name && (
+        <p className="text text-secondary">好みのグループ: {data.cluster_name}</p>
+      )}
+      <ul className="card-grid">
+        {data.items.map((item) => (
+          <li key={item.listing_id}>
+            <RecommendationCard item={item} />
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+// おすすめの出品のカード。S-02 の出品のカード（「その他の出品」）と同じ形。押すと出品詳細（S-04）へ
+function RecommendationCard({ item }: { item: RecommendationItem }) {
+  return (
+    <Link to={`/listings/${item.listing_id}`} className="card">
+      {item.thumbnail_url ? (
+        <img src={item.thumbnail_url} alt={item.model_name} className="card-photo" />
+      ) : (
+        <NoPhoto className="card-photo" />
+      )}
+      <div className="card-sub">{item.brand_name}</div>
+      <div className="card-name">{item.model_name}</div>
+      <div className="tag-row">
+        <span className="tag">{item.size_label}cm</span>
+        <span className="visually-hidden"> ／ </span>
+        <span className="tag">状態 {item.condition_rank}</span>
+        {item.is_my_fit && <span className="tag tag-strong">サイズが合う</span>}
+      </div>
+      <div className="card-price">¥{item.price.toLocaleString("ja-JP")}</div>
+    </Link>
   );
 }
 
