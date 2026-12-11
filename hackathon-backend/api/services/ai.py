@@ -247,8 +247,16 @@ async def recognize_size_tag(db: AsyncSession, image_url: str) -> TagRecognition
             # 型番があれば型番で、なければモデル名で shoe_models を探す
             found = None
             if model_code:
+                # Nike などのタグは「型番-色の番号」（例: CW2288-111）。DB の型番は前半だけ（CW2288）なので、
+                # そのままで見つからなければ、ハイフンの前だけでも比べる
+                codes = [_normalize(model_code), _normalize(model_code.split("-")[0])]
                 found = next(
-                    (m for m in models if m.model_code and _normalize(m.model_code) == _normalize(model_code)),
+                    (
+                        m
+                        for code in codes
+                        for m in models
+                        if m.model_code and _normalize(m.model_code) == code
+                    ),
                     None,
                 )
             elif model_name:
