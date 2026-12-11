@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>S-buy 進捗レポート（2026-12-12）</title>
+<style>
+  @page { size: A4; margin: 14mm 13mm 14mm 13mm; }
+  :root{
+    --ink:#111; --sub:#555; --mute:#888; --line:#E5E7EB; --bg:#F8F9FA;
+    --indigo:#13294B; --indigo2:#1E3A5F; --indigo-l:#EAF0F8;
+    --good:#067647; --good-bg:#ECFDF3; --warn:#B54708; --warn-bg:#FFFAEB;
+    --bad:#D92D20; --bad-bg:#FEF3F2; --gray:#4B5563; --gray-bg:#F3F4F6;
+  }
+  *{ box-sizing:border-box; }
+  body{ margin:0; font-family:"Yu Gothic UI","Yu Gothic","Meiryo","Noto Sans JP",sans-serif;
+        color:var(--ink); font-size:10.2pt; line-height:1.55; background:#fff;
+        -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  h1{ font-size:22pt; margin:0 0 4px; color:var(--indigo); letter-spacing:.02em; }
+  h2{ font-size:14pt; color:var(--indigo); margin:18px 0 8px; padding-bottom:4px; border-bottom:2px solid var(--indigo); }
+  h3{ font-size:11.5pt; margin:14px 0 6px; color:var(--ink); }
+  h4{ font-size:10.5pt; margin:10px 0 4px; color:var(--indigo2); }
+  p{ margin:4px 0 6px; }
+  ul{ margin:4px 0 6px; padding-left:18px; } li{ margin:2px 0; }
+  table{ width:100%; border-collapse:collapse; margin:6px 0 10px; font-size:9.3pt; }
+  th,td{ border:1px solid var(--line); padding:4px 7px; vertical-align:top; text-align:left; }
+  th{ background:var(--bg); color:var(--sub); font-weight:700; }
+  .num{ text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .page{ page-break-after:always; }
+  .page:last-child{ page-break-after:auto; }
+  .avoid{ page-break-inside:avoid; }
+  .muted{ color:var(--mute); } .sub{ color:var(--sub); }
+  .tag{ display:inline-block; padding:1px 7px; border-radius:9999px; font-size:8.5pt; font-weight:700; white-space:nowrap; }
+  .t-done{ background:var(--good-bg); color:var(--good); border:1px solid #A6F4C5; }
+  .t-part{ background:var(--warn-bg); color:var(--warn); border:1px solid #FEDF89; }
+  .t-todo{ background:var(--bad-bg); color:var(--bad); border:1px solid #FECDCA; }
+  .t-hold{ background:var(--gray-bg); color:var(--gray); border:1px solid #D1D5DB; }
+  .box{ border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; }
+  .box.good{ background:var(--good-bg); border-color:#A6F4C5; }
+  .box.warn{ background:var(--warn-bg); border-color:#FEDF89; }
+  .box.ind{ background:var(--indigo-l); border-color:#C7D6EA; }
+  .hero{ background:linear-gradient(135deg,var(--indigo),var(--indigo2)); color:#fff; border-radius:14px; padding:22px 24px; margin-bottom:14px; }
+  .hero h1{ color:#fff; } .hero p{ color:#EAF0F8; margin:2px 0; }
+  .grid2{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .grid3{ display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px; }
+  .kpi{ border:1px solid var(--line); border-radius:10px; padding:8px 10px; background:#fff; }
+  .kpi .v{ font-size:17pt; font-weight:800; color:var(--indigo); font-variant-numeric:tabular-nums; line-height:1.2; }
+  .kpi .l{ font-size:8.6pt; color:var(--sub); }
+  .timeline{ border-left:3px solid var(--indigo); margin:6px 0 8px 6px; padding-left:12px; }
+  .tl{ position:relative; margin:0 0 8px; }
+  .tl:before{ content:""; position:absolute; left:-18.5px; top:5px; width:10px; height:10px; border-radius:50%; background:var(--indigo); border:2px solid #fff; }
+  .tl.fail:before{ background:var(--bad); } .tl.ok:before{ background:var(--good); } .tl.hold:before{ background:#9CA3AF; }
+  .tl .d{ font-size:8.6pt; color:var(--mute); font-weight:700; }
+  .tl .t{ font-weight:700; }
+  .flow{ display:flex; align-items:stretch; gap:6px; margin:8px 0; }
+  .flow .s{ flex:1; border:1px solid #C7D6EA; background:var(--indigo-l); border-radius:8px; padding:6px 8px; font-size:8.8pt; text-align:center; }
+  .flow .s b{ display:block; color:var(--indigo); font-size:9.4pt; }
+  .flow .a{ align-self:center; color:var(--indigo); font-weight:800; }
+  .small{ font-size:8.6pt; }
+  .foot{ font-size:8pt; color:var(--mute); margin-top:8px; }
+  svg text{ font-family:"Yu Gothic UI","Meiryo",sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- ============ 1ページ目: 概要 ============ -->
+<section class="page">
+  <div class="hero">
+    <p style="font-size:9pt;letter-spacing:.1em;">HACKATHON PROGRESS REPORT ・ 2026-12-12 時点</p>
+    <h1>S-buy 進捗レポート</h1>
+    <p>足に合うかで選べる、中古スニーカー（街歩きの靴）のフリマアプリ</p>
+    <p style="font-size:9pt;">発表まで 約13時間。いま「できているもの」と「これからやること」、機械学習の試行錯誤をまとめたもの</p>
+  </div>
+
+  <h2>ひと目でわかる現状</h2>
+  <div class="grid3">
+    <div class="kpi"><div class="l">アプリの1周（登録→出品→検索→購入→フィット報告）</div><div class="v">本番で動作</div><div class="l">2026-12-09 に確認</div></div>
+    <div class="kpi"><div class="l">街歩きの靴のデータ（本番 DB）</div><div class="v">36 モデル</div><div class="l">4ブランド・サイズ表 71 行・用途 7 つ</div></div>
+    <div class="kpi"><div class="l">機械学習（学習・評価まで）</div><div class="v">2 / 3</div><div class="l">価格予測・グループ分けは学習済み。<b>アプリにはまだ入っていない</b></div></div>
+  </div>
+
+  <h3>課題（AI コース）の要件との対応</h3>
+  <table>
+    <tr><th style="width:24%">要件</th><th style="width:13%">状態</th><th>このアプリでの対応</th></tr>
+    <tr><td>ユーザー登録・認証</td><td><span class="tag t-done">満たした</span></td><td>Firebase Authentication。会員登録・ログイン・足の情報の登録（本番で確認）</td></tr>
+    <tr><td>商品出品</td><td><span class="tag t-done">満たした</span></td><td>タグの写真 → モデル選択 → 詳細入力（写真・状態・価格）→ 出品完了。編集・削除も作成済み</td></tr>
+    <tr><td>商品購入（決済なし）</td><td><span class="tag t-done">満たした</span></td><td>購入 → 発送 → 受け取り → フィット報告（長さ・幅の5段階）まで本番で確認</td></tr>
+    <tr><td>教師あり学習</td><td><span class="tag t-part">学習済み・未組込</span></td><td><b>価格予測</b>（LightGBM、MerRec 18.9 万件）。モデルのファイルは完成（<code>ml/deliver/a33/</code>）。出品画面の予測価格（A-33）は<b>まだ仮の計算</b>のまま → 組み込みが残り</td></tr>
+    <tr><td>教師なし学習</td><td><span class="tag t-part">分析済み・未組込</span></td><td><b>好みのグループ分け</b>（MerRec の閲覧記録 11.7 万人 → SVD＋k-means で 8 グループ）。グループの CSV・おすすめ API（A-61）・ホームの「あなたへのおすすめ」がまだ</td></tr>
+    <tr><td>オープンデータセット</td><td><span class="tag t-done">使っている</span></td><td>MerRec（Mercari 公式）2023-05 の一部を、価格予測とグループ分けの両方の学習に使用</td></tr>
+  </table>
+
+  <div class="box warn avoid small">
+    <b>注意（判断が要るもの）</b>
+    <ul style="margin-bottom:0">
+      <li>タグの読み取り AI を <b>OpenAI</b> にした（Keigo の決定、2026-12-11）。課題の技術構成の指定は「Google Gemini API」なので、発表での説明を用意しておく</li>
+      <li>機械学習の2つは「学習・評価」まではできたが、アプリに組み込むまでは<b>本番で動く形になっていない</b>。発表までの残り時間で、どこまで組み込むかの優先順位が要る（4ページ目）</li>
+    </ul>
+  </div>
+
+  <h3>本番の URL</h3>
+  <table class="small">
+    <tr><th style="width:24%">フロント（Vercel）</th><td>https://hackathon-tau-khaki.vercel.app</td></tr>
+    <tr><th>API（Cloud Run）</th><td>https://hackathon-213870581250.us-central1.run.app</td></tr>
+  </table>
+</section>
+
+<!-- ============ 2ページ目: できているもの ============ -->
+<section class="page">
+  <h2>1. できているもの（アプリ）</h2>
+
+  <h3>開発の流れ（Phase）</h3>
+  <table>
+    <tr><th style="width:8%">Phase</th><th style="width:36%">内容</th><th style="width:16%">状態</th><th>メモ</th></tr>
+    <tr><td>0〜3</td><td>設計・疎通確認・共通部分・最初の1本</td><td><span class="tag t-done">完了</span></td><td>React → Cloud Run → Cloud SQL を本番で通した（〜12/07）</td></tr>
+    <tr><td>4</td><td>登山の靴で1周（登録 → 出品 → 検索 → 購入 → フィット報告）</td><td><span class="tag t-done">完了</span></td><td>12/09 に本番で通しの確認</td></tr>
+    <tr><td>5</td><td>街歩きの靴に切り替え</td><td><span class="tag t-part">一部完了</span></td><td>用途「街歩き」・asics/New Balance・36 モデル・サイズ表は本番に入った。普段の靴のモデル入力・タグの読み取りはこれから</td></tr>
+    <tr><td>5b</td><td>見た目（白＋藍色 #13294B のデザイン）</td><td><span class="tag t-done">main に入った</span></td><td>全画面をデザイン仕様（docs/11）にそろえ、ロゴを S-buy に差し替え</td></tr>
+    <tr><td>6</td><td>機械学習</td><td><span class="tag t-part">学習済み・未組込</span></td><td>2〜3ページ目</td></tr>
+  </table>
+
+  <h3>画面（本番で動いているもの）</h3>
+  <table class="small">
+    <tr><th style="width:30%">画面</th><th>できること</th></tr>
+    <tr><td>ホーム / 検索結果 / モデル詳細</td><td>用途（7つ）・状態・ブランド・価格で絞り込み。<b>「サイズに合う靴だけ」</b>：足長とサイズ表から、合うサイズの出品だけを出す</td></tr>
+    <tr><td>出品詳細</td><td>写真（タグ写真つき）、価格、「あなたの足に合うサイズです」の表示、購入ボタン</td></tr>
+    <tr><td>会員登録・ログイン・足の情報</td><td>Firebase で登録。足長・足幅・普段の靴（1足）を必須で登録</td></tr>
+    <tr><td>出品（モデル選択 → 詳細入力 → 完了 / 編集）</td><td>タグの写真（必須）＋写真 3〜9 枚、状態 A〜D、購入年度、価格（予測価格を表示 ※今は仮の計算）</td></tr>
+    <tr><td>購入確認 / 取引画面</td><td>購入 → 発送 → 受け取りの進み具合、受け取り後のフィット報告</td></tr>
+    <tr><td>マイページ</td><td>足の情報、出品した商品（出品中・取引中・売れた）、購入した商品</td></tr>
+  </table>
+
+  <h3>アプリの核：「足に合うか」の判定</h3>
+  <div class="flow avoid">
+    <div class="s"><b>会員の足長</b>例: 26.3cm</div><div class="a">→</div>
+    <div class="s"><b>サイズ表</b>ブランド・モデルごとに<br>「合う足長の範囲」</div><div class="a">→</div>
+    <div class="s"><b>合うサイズ</b>26.0<br>（足長 26.0〜26.4 の人に合う）</div><div class="a">→</div>
+    <div class="s"><b>出品を絞る</b>検索・モデル詳細・<br>出品詳細に表示</div>
+  </div>
+
+  <h3>開発体制（Claude のチャットを役割ごとに分割）</h3>
+  <p class="small">ルール（CLAUDE.md）→ 設計（docs）→ 作業（front 各ページ・back 各 API）の3段。機械学習は4チャット（全体・状態予測・価格予測・グループ分け）。docs の「最終更新」で変更を検知し、担当外のファイルは触らない決まりで並行開発した。</p>
+</section>
+
+<!-- ============ 3ページ目: 機械学習 ============ -->
+<section class="page">
+  <h2>2. 機械学習の進捗と試行錯誤</h2>
+
+  <div class="flow avoid">
+    <div class="s" style="background:var(--gray-bg);border-color:#D1D5DB"><b style="color:var(--gray)">① 状態予測（教師あり 1段目）</b>写真 → 状態 A〜D<br><span class="tag t-hold">保留</span></div><div class="a">→</div>
+    <div class="s"><b>② 価格予測（教師あり 2段目）</b>モデル・商品名・色・状態 → 予測価格<br><span class="tag t-part">学習済み・未組込</span></div>
+    <div class="s" style="margin-left:14px"><b>③ グループ分け（教師なし）</b>閲覧記録 → 好みのグループ → おすすめ<br><span class="tag t-part">分析済み・未組込</span></div>
+  </div>
+
+  <h3>② 価格予測（課題の「教師あり学習」の本体）</h3>
+  <div class="grid2">
+  <div>
+  <div class="timeline">
+    <div class="tl"><div class="d">12/09</div><div class="t">登山の靴で学習データ v1（1.8 万件）</div><div class="small sub">MerRec の登山・トレイルランから作成。MVP を街歩きに変えたので使わず</div></div>
+    <div class="tl fail"><div class="d">12/09</div><div class="t">Air Force 1 だけで LightGBM</div><div class="small sub">入力は状態とサイズだけ。MAE 33.5 ドルで「状態ごとの中央値」33.7 ドルとほぼ同じ → <b>学習した意味がない</b>。効いていたのはほぼ状態（95%）</div></div>
+    <div class="tl"><div class="d">12/10</div><div class="t">「状態 → 定価の何割か」の表を作る</div><div class="small sub">A 0.82 / B 0.48 / C 0.27 / D 0.18。ただし表は学習モデルと言いにくい</div></div>
+    <div class="tl ok"><div class="d">12/11</div><div class="t">商品名の言葉を入れると誤差が1割減</div><div class="small sub">→ 出品画面に「商品名・色」を入れる設計に変更（設計相談）</div></div>
+    <div class="tl ok"><div class="d">12/11</div><div class="t">A-33 用のモデル v1 が完成</div><div class="small sub">18.9 万件・LightGBM（log 価格）。特徴量: モデル名・ブランド・状態・日本語→英語で拾える単語 37 個。モデルの決まらない出品で表より 14% 良い</div></div>
+  </div>
+  </div>
+  <div>
+    <h4>誤差の比較（MAE、ドル、小さいほど良い）</h4>
+    <svg viewBox="0 0 330 200" width="100%" class="avoid">
+      <g font-size="9">
+        <text x="0" y="14" fill="#555">中央値の表 vs 学習したモデル（v1）</text>
+        <!-- scale: 60 dollars = 200px -->
+        <text x="0" y="42" fill="#111">36 モデル</text>
+        <rect x="88" y="31" width="124.7" height="11" fill="#C7D6EA"/><text x="216" y="40" fill="#555">37.4</text>
+        <rect x="88" y="44" width="122.7" height="11" fill="#13294B"/><text x="214" y="53" fill="#13294B" font-weight="700">36.8</text>
+        <text x="0" y="84" fill="#111">その他のモデル</text>
+        <rect x="88" y="73" width="174.3" height="11" fill="#C7D6EA"/><text x="266" y="82" fill="#555">52.3</text>
+        <rect x="88" y="86" width="150" height="11" fill="#13294B"/><text x="242" y="95" fill="#13294B" font-weight="700">45.0（−14%）</text>
+        <text x="0" y="126" fill="#111">その他のブランド</text>
+        <rect x="88" y="115" width="145" height="11" fill="#C7D6EA"/><text x="237" y="124" fill="#555">43.5</text>
+        <rect x="88" y="128" width="133.3" height="11" fill="#13294B"/><text x="225" y="137" fill="#13294B" font-weight="700">40.0（−8%）</text>
+        <rect x="88" y="160" width="10" height="9" fill="#C7D6EA"/><text x="102" y="168" fill="#555">モデル×状態の中央値の表</text>
+        <rect x="88" y="176" width="10" height="9" fill="#13294B"/><text x="102" y="184" fill="#555">LightGBM（渡すモデル）</text>
+      </g>
+    </svg>
+    <p class="small sub">test 3.8 万件で評価。英語の単語を 300 個使えば 36 モデルで 35.5 まで下がるが、アプリの入力（日本語）では入らないので、学習と本番で入るものをそろえた。</p>
+  </div>
+  </div>
+
+  <h3>③ グループ分け（課題の「教師なし学習」）</h3>
+  <div class="grid2">
+  <div>
+    <p class="small">MerRec の「人ごとの閲覧記録」（36 モデルに当たる 59.9 万行・11.7 万人）から、<b>一緒に見られるモデル</b>を調べた。偏りがはっきり出た。</p>
+    <table class="small">
+      <tr><th>このモデルを見る人は</th><th>これを</th><th class="num">偶然の何倍</th></tr>
+      <tr><td>Samba OG</td><td>Handball Spezial</td><td class="num">9.2 倍</td></tr>
+      <tr><td>NB 2002R</td><td>NB 1906R</td><td class="num">8.1 倍</td></tr>
+      <tr><td>NB 574</td><td>NB 996</td><td class="num">5.3 倍</td></tr>
+    </table>
+  </div>
+  <div>
+    <p class="small">人を「見たモデル」で SVD（12 次元）→ k-means で <b>8 グループ</b>に分けると、意味の読めるグループになった。</p>
+    <p class="small">Samba・Gazelle 系 ／ NB 2002R・9060 系 ／ NB 574・327 系 ／ Superstar・Stan Smith 系 ／ AJ1 Low・Dunk 系 ／ Dunk・AF1 系 ／ Air Max 90 系 ／ Air Max 95 系</p>
+    <p class="small"><b>アプリでの使い方:</b> 普段の靴のモデル → いちばん重みの大きいグループ → 同じグループのモデルの出品をホームでおすすめ。グループは MerRec で学ぶので、アプリの会員が少なくても動く。</p>
+  </div>
+  </div>
+  <p class="small muted">試して外した案: サイズでのグループ分け（同じ人でも見るサイズがばらばら）、足のタイプ分け（アプリのデータだけでは解剖学的な分類ができず、オープンデータも日本人の個人データが見つからない）。</p>
+</section>
+
+<!-- ============ 4ページ目: 状態予測 + これから ============ -->
+<section class="page">
+  <h3 style="margin-top:0">① 状態予測（写真から履き口のダメージを判定）— いちばん試行錯誤したところ</h3>
+  <div class="grid2">
+  <div>
+  <div class="timeline">
+    <div class="tl fail"><div class="d">12/10 1回目（6足）</div><div class="t">写真を 45 マスに分け、マスごとに 背景/正常/毛玉/破れ/スポンジ を分類</div><div class="small sub">正解率 0.17。<b>無効</b>：ラベル付けの道具で写真とマスがずれていた → 道具を直して付け直し</div></div>
+    <div class="tl fail"><div class="d">12/10 2回目（マスを4倍に）</div><div class="t">1 枚 180 マス・10,620 マス</div><div class="small sub">正解率 0.25（でたらめと同じ）。凍結した事前学習モデルの特徴では、毛玉・破れを見分けられない</div></div>
+    <div class="tl fail"><div class="d">12/11 3回目（15 足・153 枚）</div><div class="t">写真を増やして再試験</div><div class="small sub">正解率 0.23。<b>人が付けたマスの正解をそのまま使っても 0.51 が上限</b> → マスの分類と「1足の評価」の関係そのものに限界</div></div>
+    <div class="tl"><div class="d">12/11</div><div class="t">Colab で全体を学習し直す（3 パターン）</div><div class="small sub">efficientnet_b0 / resnet18 / mobilenetv3。結果待ち</div></div>
+    <div class="tl hold"><div class="d">12/11</div><div class="t">Gemini に写真を見せて直接判定</div><div class="small sub">24 枚で約 6 割正解、外れは全部 1 段階違い。ただし自前学習ではないので課題の教師ありには数えない → <b>保留</b>（Keigo の判断）</div></div>
+  </div>
+  </div>
+  <div>
+    <h4>写真の4段階の正解率</h4>
+    <svg viewBox="0 0 370 175" width="100%">
+      <g font-size="9">
+        <!-- y: 0..0.7 => 140px ; baseline y=150 -->
+        <line x1="34" y1="150" x2="300" y2="150" stroke="#E5E7EB"/>
+        <line x1="34" y1="100" x2="300" y2="100" stroke="#D92D20" stroke-dasharray="4 3"/>
+        <text x="304" y="103" fill="#D92D20">でたらめ</text>
+        <text x="0" y="153" fill="#888">0</text><text x="0" y="103" fill="#888">0.25</text><text x="0" y="53" fill="#888">0.50</text>
+        <line x1="34" y1="50" x2="300" y2="50" stroke="#F3F4F6"/>
+        <rect x="46" y="116" width="34" height="34" fill="#9CA3AF"/><text x="49" y="111" fill="#555">0.17</text><text x="44" y="164" fill="#555">1回目*</text>
+        <rect x="96" y="100" width="34" height="50" fill="#13294B"/><text x="99" y="95" fill="#111">0.25</text><text x="96" y="164" fill="#555">2回目</text>
+        <rect x="146" y="104" width="34" height="46" fill="#13294B"/><text x="149" y="99" fill="#111">0.23</text><text x="146" y="164" fill="#555">3回目</text>
+        <rect x="196" y="48" width="34" height="102" fill="#C7D6EA" stroke="#13294B" stroke-dasharray="3 2"/><text x="199" y="43" fill="#111">0.51</text><text x="188" y="164" fill="#555">人の正解</text>
+        <rect x="246" y="30" width="34" height="120" fill="#ECFDF3" stroke="#067647"/><text x="246" y="25" fill="#067647">約0.6</text><text x="240" y="164" fill="#555">Gemini</text>
+      </g>
+    </svg>
+    <p class="small sub">* 1回目はラベルのずれで無効。「人の正解」＝人が付けたマスの正解から計算したときの上限。Gemini は 24 枚だけの途中結果。</p>
+    <div class="box ind small"><b>わかったこと：</b>人の「1足の評価」は、形の崩れ・色あせ・すり減りの広さなども見ていて、マスのダメージの数では表しきれない。今は売り手が状態を選び、判定した状態は将来「メルカリの状態（A〜D）」として価格予測に渡す設計だけ決めてある。</div>
+  </div>
+  </div>
+
+  <h2 style="margin-top:10px">3. 今からやること（発表まで 約13時間）</h2>
+  <p class="small" style="margin:2px 0">優先順位は「課題の要件を満たす → デモで見せたい → できれば」の順。<b>A を最優先で終わらせる</b>。</p>
+  <table class="small" style="font-size:8.3pt">
+    <tr><th style="width:6%;white-space:nowrap">優先</th><th style="width:36%">作業</th><th style="width:17%">担当</th><th>先に要るもの・メモ</th></tr>
+    <tr><td><b>A</b></td><td>手順ファイル：listings に商品名・色、shoe_models に定価・未確認の印、グループのテーブル（5-7）</td><td>back 共通</td><td>ほかの組み込み作業すべての前提</td></tr>
+    <tr><td><b>A</b></td><td>予測価格 A-33 を学習モデルに入れ替え（5-8 の一部）</td><td>back 2.4</td><td>モデルのファイルは完成済み（<code>ml/deliver/a33/</code>）。LightGBM を requirements.txt に足す（back 共通）</td></tr>
+    <tr><td><b>A</b></td><td>グループの CSV（clusters・cluster_weights）を作る</td><td>②b-3</td><td>weight の計算の仕方（OPEN-M14 などの決定）</td></tr>
+    <tr><td><b>A</b></td><td>おすすめ API A-61 ＋ ホームの「あなたへのおすすめ」</td><td>back 2.7・front S-01</td><td>CSV が DB に入ってから</td></tr>
+    <tr><td><b>A</b></td><td>出品画面に商品名・色の欄（S-13）</td><td>front S-13</td><td>A-33 に送る値が増える</td></tr>
+    <tr><td>B</td><td>普段の靴にモデルを入れる（A-05/A-06・S-09）</td><td>back 2.1・front S-09</td><td>おすすめのグループを決めるのに必要（これがないとおすすめが出ない）</td></tr>
+    <tr><td>B</td><td>タグの写真の読み取り（OpenAI、A-32）と新しいモデルの登録（A-37）、S-12</td><td>back 2.4・front S-12</td><td>デモで「タグを撮るだけ」を見せたい。時間がなければ手で選ぶ形で発表</td></tr>
+    <tr><td>B</td><td>36 モデルの日本の定価（5-6）</td><td>Keigo（Gemini）</td><td>なくても A-33 は動く（学習モデルで予測）</td></tr>
+    <tr><td>C</td><td>状態予測（Colab の結果確認）</td><td>②b-1</td><td>保留中。発表では「試行錯誤の過程」として紹介</td></tr>
+    <tr><td>―</td><td>デモの準備：本番に街歩きの出品を数件、売り手・買い手のテスト用アカウント、通しのリハーサル</td><td>Keigo</td><td>組み込みが終わったら本番で1周確認</td></tr>
+  </table>
+  <p class="foot">出典: docs/07_ml.md・07a〜07c（機械学習の4チャット）、docs/08_progress.md、本番 API の確認（2026-12-12）。数値の誤差はすべて MerRec の test データでのドル表記（1 ドル = 150 円で円に直す）。</p>
+</section>
+
+</body>
+</html>
