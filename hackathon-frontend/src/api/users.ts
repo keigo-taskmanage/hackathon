@@ -52,6 +52,7 @@ export type FootProfileResponse = {
 // A-06 で送る値
 export type ReferenceShoeCreateRequest = {
   brand_id: number;
+  model_id: number | null; // A-12 で選んだモデル。「一覧にない」なら null
   size_label: string; // 表記サイズは文字列（例: "27.0"）
 };
 
@@ -60,6 +61,9 @@ export type ReferenceShoeResponse = {
   reference_shoe_id: number;
   brand_id: number;
   brand_name: string;
+  // 2026-12-12 に足した（6-11）。それより前のバックでは返らないので「?」にしている
+  model_id?: number | null; // 「一覧にない」なら null
+  model_name?: string | null; // model_id が null なら null
   size_label: string;
 };
 
