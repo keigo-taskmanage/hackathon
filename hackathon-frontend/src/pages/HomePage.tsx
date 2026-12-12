@@ -45,7 +45,9 @@ function HomePage() {
   // 3つの状態（失敗・読み込み中・成功）で表示を変える
   let purposeList: ReactNode;
   if (error !== null) {
-    purposeList = <ErrorMessage>用途を読み込めませんでした（{error}）</ErrorMessage>;
+    purposeList = (
+      <ErrorMessage>用途を読み込めませんでした（{error}）</ErrorMessage>
+    );
   } else if (purposes === null) {
     purposeList = <Loading />;
   } else if (purposes.length === 0) {
@@ -57,7 +59,10 @@ function HomePage() {
         {purposes.map((purpose) => (
           <li key={purpose.purpose_id}>
             {/* 押したら、その用途で検索した結果（S-02）へ。名前は A-21 のパラメータ purpose_id に合わせる */}
-            <Link className="home-purpose-button" to={`/search?purpose_id=${purpose.purpose_id}`}>
+            <Link
+              className="home-purpose-button"
+              to={`/search?purpose_id=${purpose.purpose_id}`}
+            >
               {purpose.name}
             </Link>
           </li>
@@ -72,8 +77,8 @@ function HomePage() {
       <section className="home-hero">
         <div className="home-hero-text">
           <img src={hasimoto} className="home-hero-logo" alt="hasimoto" />
-          <p className="home-hero-catch">ほしい靴がみつかるぞい</p>
-          <p className="home-hero-sub">そんなあ、あなたに</p>
+          <p className="home-hero-catch">ほしい靴がみつかる</p>
+          <p className="home-hero-sub">そんな、あなたに</p>
         </div>
         {/* 出品ボタン（docs/03 S-01）。押したら S-12（/sell）へ
             ログインが要るかどうかは S-12 が確かめて、未ログインならログインへ送る（docs/03 S-12・2.3）
@@ -105,7 +110,7 @@ function QuickSearch() {
 
   function toggleCondition(rank: ConditionRank) {
     setConditions((prev) =>
-      prev.includes(rank) ? prev.filter((r) => r !== rank) : [...prev, rank]
+      prev.includes(rank) ? prev.filter((r) => r !== rank) : [...prev, rank],
     );
   }
 
@@ -146,7 +151,11 @@ function QuickSearch() {
         ))}
       </fieldset>
       <label className="choice home-search-fit">
-        <input type="checkbox" checked={fit} onChange={(e) => setFit(e.target.checked)} />
+        <input
+          type="checkbox"
+          checked={fit}
+          onChange={(e) => setFit(e.target.checked)}
+        />
         サイズに合う靴だけ表示
       </label>
       <button type="submit" className="btn btn-primary">

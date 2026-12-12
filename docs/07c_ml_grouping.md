@@ -1,7 +1,7 @@
 # 07c. 機械学習: グループ分け（教師なし）
 
 > ステータス: ドラフト（v0.1）
-> 最終更新: 2026-12-11 16:43
+> 最終更新: 2026-12-12 02:47
 > 書くチャット: ②b-3 グループ分け
 > 関連: [07_ml.md](07_ml.md)（全体・受け渡しの形）, [02_requirements.md](02_requirements.md)（ML-02・F-15）, [04_database.md](04_database.md)（model_clusters・model_cluster_weights）, [05_api.md](05_api.md)（A-61）
 > 章の番号は、分ける前の 07_ml.md のままにしてある（中の「5c」などの参照がずれないように）。分ける前の経緯は [07_ml.md](07_ml.md) の決定ログにある
@@ -12,6 +12,7 @@
 - **設計相談からの依頼（2026-12-11）**: `clusters.csv`（`cluster_id, name`）と `cluster_weights.csv`（`cluster_id, brand, model_code, weight`）を作る。形は 04 の model_cluster_weights。決まりは 07_ml.md 3章
   - weight の計算の仕方をこのファイルに書く（04 が「計算の仕方は 07」としている）
 - 作ったファイルは `hackathon-data/ml/grouping/out/` に置く。back 共通が `migrations/data/` に写して DB に入れる
+- **2026-12-12: 作った（6-9）**。作り方と結果は 5f 章
 
 ## 5e. MerRec の閲覧記録での下調べ（2026-12-11）
 
@@ -30,6 +31,64 @@
 - サイズでグループに分ける案は、同じ人でも見る靴のサイズがばらつく（3 回以上見た人のサイズの標準偏差の中央値が 1 サイズ）ので向かない
 
 
+## 5f. グループの CSV の作り方（6-9、2026-12-12）
+
+プログラム: `hackathon-data/ml/grouping/make_clusters.py`（出力は `ml/grouping/out/`）。同じデータなら何度動かしても同じ結果になる（乱数を固定）。
+
+### 使うデータ
+
+- `ml/explore/town_events_202305.parquet`（共有物。2026-12-12 に Samba OG の見分け方を直したもの）
+- 人ごとに「どのモデルを見たか（見た・いいね・カート・買った のどれか 1 回でもあれば 1）」の表にする。回数は使わない（何度も見る人に引っぱられないように）
+- **2 つ以上のモデルを見た人だけ**を使う（30,357 人）。1 つだけの人は「一緒に見るモデル」の手がかりがないため
+
+### グループの分け方（教師なし学習）
+
+1. 人 × モデル（31 列）の 0/1 の表に、モデルごとの珍しさ（IDF = log(人数 ÷ そのモデルを見た人数)）を掛ける。Air Force 1・Dunk のようにみんなが見るモデルだけでグループが決まらないように
+2. 行ごとに長さ 1 にそろえ、SVD で 12 次元にまとめる
+3. もう一度長さ 1 にそろえて、k-means で **10 グループ**に分ける
+   - 8・10・12 で比べ、10 にした。8 では Samba・Gazelle が Stan Smith・Superstar と同じグループになり、12 では Superstar と Stan Smith が分かれるなど細かすぎた
+4. `cluster_id` は人数の多い順に 1 から付ける
+
+### weight の計算（OPEN-M13。2026-12-12 に決定）
+
+- **weight = そのグループの人のうち、そのモデルを見た人の割合**（0〜1。小数点以下 4 桁で四捨五入。0.0001 より小さくなるときは 0.0001）
+  - A-61 は「普段の靴のモデルで weight がいちばん大きいグループ」を会員のグループにする。この weight なら、**そのモデルを見た人がいちばん多い割合で集まっているグループ**になる
+  - おすすめの並び（weight の大きい順）は「グループの人がよく見るモデル」順になる
+- **入れる行**: そのグループでの割合が全体の割合以上（偶然以上によく見る。リフト ≥ 1）で、グループの中で 5 人以上が見たモデルだけ。Air Force 1 のようにどのグループでも見られるモデルが、全部のグループのおすすめに入らないように
+- **どのモデルも 1 つ以上のグループに入る**ように、モデルごとに割合がいちばん大きいグループ（ホーム）の行は、上の決まりを満たさなくても必ず入れる
+- **MerRec に記録が足りないモデル**（2 つ以上見た人の中で、見た人が 20 人未満）は、同じブランドのほかのモデルの記録をまとめて、そのブランドの割合がいちばん大きいグループに入れる。weight は 0.0001（おすすめでは最後に並ぶ）
+  - 当たるのは asics の GT-2160（1 人）・GEL-NYC・SKYHAND OG（0 人）
+
+### MerRec の 33 種類とアプリの 36 モデルの対応（OPEN-M14。2026-12-12 に決定）
+
+- MerRec の商品名では見分けられない 2 つは、**同じ weight を全部のアプリのモデルに付ける**
+  - Superstar → Superstar II・Superstar 82・Superstar GORE-TEX
+  - Gazelle → Gazelle・Gazelle Indoor
+- ほかは 1 対 1（例: Air Max 95 → Air Max 95 Big Bubble、Dunk Low → Dunk Low Retro、SL 72 → SL 72 OG）
+- `brand`・`model_code` は `hackathon-backend/migrations/data/models_town.csv` から、ブランドとモデル名で引く（2026-12-11 に型番が 9 件変わったため。07_ml.md 3章 H-3 にある `hackathon-data/models_town.csv` と、2026-12-12 の時点で中身は同じ）
+
+### 結果（2026-12-12）
+
+`out/clusters.csv`（10 グループ）・`out/cluster_weights.csv`（90 行。36 モデルすべてが 1 つ以上のグループに入る）。
+
+| cluster_id | name | 人数 | 入ったモデル（MerRec の見分け方。数字は weight） |
+|---|---|---|---|
+| 1 | Air Jordan 1・Dunk 系 | 6,039 | Air Jordan 1 Low 1.00, Dunk Low 0.71 |
+| 2 | Dunk・Air Force 1 系 | 4,764 | Dunk Low 0.97, Air Force 1 0.97, Zoom Vomero 5 0.02 ほか |
+| 3 | Air Max 90・Air Force 1 系 | 4,505 | Air Max 90 1.00, Air Force 1 0.71 |
+| 4 | NB 2002R・9060 系 | 2,935 | NB 2002R 0.71, NB 9060 0.39, NB 990v4 0.18, NB 574 0.14, NB 1906R 0.12 ほか（asics の記録が足りない 3 モデルもここ） |
+| 5 | Superstar・Stan Smith 系 | 2,815 | Superstar 0.76, Stan Smith 0.50, Samba OG 0.05 ほか |
+| 6 | Air Max 95・Air Max 90 系 | 2,744 | Air Max 95 1.00, Air Max 90 0.50 ほか |
+| 7 | NB 574 系 | 2,011 | NB 574 1.00, NB 996 0.07, NB 530 0.06 ほか |
+| 8 | NB 327・574 系 | 1,632 | NB 327 1.00, NB 574 0.44 ほか |
+| 9 | Cortez・Air Force 1 系 | 1,572 | Cortez 1.00, Air Force 1 0.63, Air Max 90 0.31 ほか |
+| 10 | Gazelle・Samba OG 系 | 1,340 | Gazelle 0.82, Samba OG 0.34, Superstar 0.20, Stan Smith 0.09, Handball Spezial 0.06 ほか |
+
+- グループの名前は、weight の大きい 2 モデルから自動で付けた（2 番目が 0.3 未満なら 1 モデル）
+- 確かめたこと（`ml/grouping/check_csv.py`）: 列名・cluster_id の連番・name 50 文字以内・行の重なりなし・brand と model_code が models_town.csv にある・weight が 0 より大きく小数 4 桁。A-61 と同じ決め方で、36 モデルのどれを普段の靴にしてもグループが決まる
+- 弱いところ: Air Jordan 1 Low（グループ 1）と Air Max 90（グループ 3）の人へのおすすめは、ほかのモデルが 1 つだけ（Dunk Low ／ Air Force 1）。リフト ≥ 1 の決まりで、みんなが見るモデルがほかに入らないため
+
+
 ## 6. テーマの候補（2026-12-09、決まる前）
 
 2026-12-11 に「普段の靴でグループ分け → おすすめ」に決まった（02 の ML-02）。決まる前の候補（2026-12-09 に設計相談が出した案）:
@@ -42,11 +101,13 @@
 
 | # | 内容 | 質問 |
 |---|---|---|
-| OPEN-M13 | weight の計算の仕方 | グループの人がそのモデルをどれだけよく見るか、をどう数にするか（04 の model_cluster_weights の weight） |
-| OPEN-M14 | MerRec の見分け方（33 種類）と、アプリの 36 モデル（brand・model_code）の対応 | Superstar II／Superstar 82 のように、MerRec では1つにまとまるモデルの扱い |
+| ~~OPEN-M13~~ | weight の計算の仕方 | **解決**（2026-12-12、Keigo の決定）: グループの人のうちそのモデルを見た人の割合。5f |
+| ~~OPEN-M14~~ | MerRec の見分け方（33 種類）と、アプリの 36 モデル（brand・model_code）の対応 | **解決**（2026-12-12、Keigo の決定）: まとまるモデルは同じ weight を全部に付ける。5f |
 
 ## 8. 決定ログ
 
 | 日付 | 決定事項 | 理由 |
 |---|---|---|
 | 2026-12-11 | 07_ml.md から移した（5e章の教師なし・6章）。これより前の決定は 07_ml.md の決定ログ | Keigo の決定（機械学習のチャットを4つに分けた。CLAUDE.md 3.4b） |
+| 2026-12-12 | 6-9: グループの CSV を作った（10 グループ・90 行）。OPEN-M13（weight = グループの人のうちそのモデルを見た人の割合、リフト ≥ 1 の行だけ）・OPEN-M14（まとまるモデルは同じ weight）は案で進めた（5f） | 08 の 6-9（設計相談からの依頼）。迷うところは案を選んで報告する指示 |
+| 2026-12-12 | OPEN-M13・M14 を 5f の案で決めた | Keigo の決定 |
