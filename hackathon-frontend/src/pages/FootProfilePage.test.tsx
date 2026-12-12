@@ -5,6 +5,9 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import FootProfilePage from "./FootProfilePage";
 import { getBrandModels, getBrands } from "../api/masters";
+import { recognizeSizeTag } from "../api/ai";
+import { createModel, uploadImage } from "../api/listings";
+import { ApiError } from "../api/client";
 import {
   createReferenceShoe,
   deleteReferenceShoe,
@@ -15,6 +18,13 @@ import {
 
 jest.mock("../api/masters");
 jest.mock("../api/users");
+jest.mock("../api/ai");
+// IMAGE_TYPES などの定数は本物を使い、uploadImage・createModel だけ偽物にする
+jest.mock("../api/listings", () => ({
+  ...jest.requireActual("../api/listings"),
+  uploadImage: jest.fn(),
+  createModel: jest.fn(),
+}));
 const mockAuth: { currentUser: object | null; authStateReady: () => Promise<void> } = {
   currentUser: {},
   authStateReady: () => Promise.resolve(),
@@ -32,6 +42,25 @@ const mockGetReferenceShoes = getReferenceShoes as jest.MockedFunction<typeof ge
 const mockSaveFootProfile = saveFootProfile as jest.MockedFunction<typeof saveFootProfile>;
 const mockCreateReferenceShoe = createReferenceShoe as jest.MockedFunction<typeof createReferenceShoe>;
 const mockDeleteReferenceShoe = deleteReferenceShoe as jest.MockedFunction<typeof deleteReferenceShoe>;
+
+const mockRecognize = recognizeSizeTag as jest.MockedFunction<typeof recognizeSizeTag>;
+const mockUploadImage = uploadImage as jest.MockedFunction<typeof uploadImage>;
+const mockCreateModel = createModel as jest.MockedFunction<typeof createModel>;
+
+const TAG_URL = "https://storage.googleapis.com/bucket/listings/tag.jpg";
+const EMPTY_TAG = {
+  brand_id: null,
+  brand_name: null,
+  model_id: null,
+  model_name: null,
+  model_code: null,
+  color: null,
+  size_label: null,
+};
+
+function jpeg() {
+  return new File(["x"], "tag.jpg", { type: "image/jpeg" });
+}
 
 const SAVED_SHOE = {
   reference_shoe_id: 5,
@@ -76,6 +105,7 @@ beforeEach(() => {
   mockSaveFootProfile.mockResolvedValue({ foot_length: 26.5, foot_width: "normal" });
   mockCreateReferenceShoe.mockResolvedValue(SAVED_SHOE);
   mockDeleteReferenceShoe.mockResolvedValue(undefined);
+  mockUploadImage.mockResolvedValue({ url: TAG_URL });
 });
 
 async function fillFootAndSize() {
@@ -147,4 +177,77 @@ test("登録済みの靴はモデルまで入った状態で出し、変えな�
   expect(await screen.findByText("マイページ")).toBeInTheDocument();
   expect(mockCreateReferenceShoe).not.toHaveBeenCalled();
   expect(mockDeleteReferenceShoe).not.toHaveBeenCalled();
+});
+
+test("タグの写真から、ブランド・モデル・サイズを最初に入れる（直してから保存できる）", async () => {
+  mockRecognize.mockResolvedValue({
+    ...EMPTY_TAG,
+    brand_id: 2,
+    brand_name: "adidas",
+    model_id: 31,
+    model_name: "Samba OG",
+    size_label: "26.5",
+  });
+  renderPage();
+  await userEvent.upload(await screen.findByLabelText(/サイズタグの写真/), jpeg());
+
+  expect(await screen.findByText(/タグから読み取りました/)).toBeInTheDocument();
+  expect(mockRecognize).toHaveBeenCalledWith({ image_url: TAG_URL });
+  expect(screen.getByLabelText("ブランド")).toHaveValue("2");
+  await waitFor(() => expect(screen.getByLabelText("モデル")).toHaveValue("31"));
+  expect(screen.getByPlaceholderText("27.0")).toHaveValue(26.5);
+
+  // 会員が直す
+  await userEvent.selectOptions(screen.getByLabelText("モデル"), "Gazelle");
+  await userEvent.type(screen.getByPlaceholderText("26.5"), "26.5");
+  await userEvent.click(screen.getByLabelText("普通"));
+  await userEvent.click(screen.getByRole("button", { name: "保存する" }));
+  expect(await screen.findByText("マイページ")).toBeInTheDocument();
+  expect(mockCreateReferenceShoe).toHaveBeenCalledWith({ brand_id: 2, model_id: 32, size_label: "26.5" });
+});
+
+test("AI が使えない（503）ときは、手で選ぶよう伝える", async () => {
+  mockRecognize.mockRejectedValue(new ApiError(503, "AI_UNAVAILABLE", "AI が使えません"));
+  renderPage();
+  await userEvent.upload(await screen.findByLabelText(/サイズタグの写真/), jpeg());
+
+  expect(await screen.findByText(/読み取れませんでした。手で選んでください/)).toBeInTheDocument();
+  expect(screen.getByLabelText("ブランド")).toHaveValue("");
+  expect(screen.getByRole("button", { name: "保存する" })).toBeEnabled();
+});
+
+test("読んだモデルが一覧にないとき、新しいモデルとして登録して選べる", async () => {
+  mockRecognize.mockResolvedValue({
+    ...EMPTY_TAG,
+    brand_id: 2,
+    brand_name: "adidas",
+    model_name: "Taekwondo",
+    model_code: "JQ4774",
+  });
+  mockCreateModel.mockResolvedValue({
+    model_id: 60,
+    brand_id: 2,
+    name: "Taekwondo",
+    model_code: "JQ4774",
+    is_verified: false,
+  });
+  renderPage();
+  await userEvent.upload(await screen.findByLabelText(/サイズタグの写真/), jpeg());
+
+  expect(await screen.findByText(/「Taekwondo」はモデルの一覧にありません/)).toBeInTheDocument();
+  await waitFor(() => expect(screen.getByLabelText("モデル")).toBeEnabled());
+  await userEvent.click(screen.getByRole("button", { name: "新しいモデルとして登録する" }));
+
+  expect(mockCreateModel).toHaveBeenCalledWith({ brand_id: 2, name: "Taekwondo", model_code: "JQ4774" });
+  expect(await screen.findByText(/新しいモデルとして登録しました/)).toBeInTheDocument();
+  expect(screen.getByLabelText("モデル")).toHaveValue("60");
+});
+
+test("4つ以外のブランドが読めたときは入れない", async () => {
+  mockRecognize.mockResolvedValue({ ...EMPTY_TAG, brand_id: 1, brand_name: "モンベル" });
+  renderPage();
+  await userEvent.upload(await screen.findByLabelText(/サイズタグの写真/), jpeg());
+
+  expect(await screen.findByText(/ブランド「モンベル」は選べません/)).toBeInTheDocument();
+  expect(screen.getByLabelText("ブランド")).toHaveValue("");
 });

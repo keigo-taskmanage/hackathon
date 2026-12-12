@@ -6,6 +6,8 @@
 //   3. 普段の靴のブランド・モデル・サイズ → A-06（createReferenceShoe）。今は1人1足なので、古い靴は A-07 で消す
 //      モデルはブランドを選ぶと A-12 で一覧を取る。「一覧にない」なら model_id は null で送る
 //      （ホームのおすすめ A-61 は、この model_id でグループを決める）
+//      タグの写真を選ぶと A-31 → A-32（recognizeSizeTag）で読み取り、読めた値を最初に入れる（会員が直せる）
+//      写真は読み取りにだけ使い、普段の靴には保存しない。AI が使えない（503）ときは手で選ぶ
 //
 // ここへ来る道は2つあり、保存した後の進む先が違う（docs/03 2.3）:
 //   - 会員登録・ログインの流れ（state.from がある）→ from へ戻る
@@ -23,6 +25,8 @@ import {
   ReferenceShoeResponse,
   saveFootProfile,
 } from "../api/users";
+import { recognizeSizeTag } from "../api/ai";
+import { IMAGE_MAX_BYTES, IMAGE_TYPES, ModelCreateRequest, createModel, uploadImage } from "../api/listings";
 import { Loading, Page } from "../components/ui";
 
 const PAGE_PATH = "/mypage/foot-profile";
@@ -70,6 +74,13 @@ function FootProfilePage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
+  // タグの写真からの読み取り（A-31 → A-32）
+  const [reading, setReading] = useState<"" | "upload" | "recognize">("");
+  const [notice, setNotice] = useState<{ kind: "good" | "warn"; text: string } | null>(null);
+  // 読んだモデルが一覧にないとき、「新しいモデルとして登録する」（A-37）で送る値
+  const [newModel, setNewModel] = useState<ModelCreateRequest | null>(null);
+  const [creating, setCreating] = useState(false);
+
   // A-12 でブランドのモデルを読み込む
   const loadModels = async (id: string) => {
     modelsFor.current = id;
@@ -92,6 +103,98 @@ function FootProfilePage() {
     setBrandId(id);
     setModelChoice(""); // ほかのブランドのモデルは選べないので、選び直してもらう
     void loadModels(id);
+  };
+
+  // A-32 の結果を入力欄に入れる。入れるのは最初だけで、会員が後から直せる
+  const recognize = async (imageUrl: string) => {
+    setReading("recognize");
+    try {
+      const r = await recognizeSizeTag({ image_url: imageUrl });
+      if (r.size_label !== null) setSizeLabel(r.size_label);
+      const sizeText = r.size_label !== null ? `サイズ ${r.size_label} cm` : null;
+      // 選べるのは4つのブランドだけ。それ以外のブランドが読めても入れない
+      const brand = r.brand_id !== null ? brands.find((b) => b.brand_id === r.brand_id) : undefined;
+      if (brand && r.model_id !== null) {
+        setBrandId(String(brand.brand_id));
+        setModelChoice(String(r.model_id));
+        void loadModels(String(brand.brand_id));
+        const read = [`${brand.name} ${r.model_name ?? ""}`.trim(), sizeText].filter(Boolean).join("・");
+        setNotice({ kind: "good", text: `タグから読み取りました（${read}）。違うときは選び直してください` });
+      } else if (brand) {
+        handleBrandChange(String(brand.brand_id));
+        if (r.model_name) {
+          setNewModel({ brand_id: brand.brand_id, name: r.model_name, model_code: r.model_code });
+          setNotice({
+            kind: "warn",
+            text: `「${r.model_name}」はモデルの一覧にありません。新しいモデルとして登録するか、「一覧にない」を選んでください`,
+          });
+        } else {
+          setNotice({ kind: "warn", text: "ブランドだけ読み取りました。モデルを選んでください" });
+        }
+      } else if (r.brand_name) {
+        setNotice({
+          kind: "warn",
+          text: `ブランド「${r.brand_name}」は選べません。adidas・NIKE・asics・New Balance の靴を入れてください`,
+        });
+      } else {
+        setNotice({
+          kind: "warn",
+          text: sizeText ? `${sizeText}だけ読み取りました。ブランドとモデルを選んでください` : "読み取れませんでした。手で選んでください",
+        });
+      }
+    } catch (err) {
+      // 503 AI_UNAVAILABLE など: 手で選ぶ（docs/05 1.2）
+      setNotice({ kind: "warn", text: "読み取れませんでした。手で選んでください" });
+    }
+    setReading("");
+  };
+
+  // タグの写真を選んだら、A-31 で送ってから A-32 で読み取る
+  const handleTagFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // 同じ写真を選び直しても動くように
+    if (!file) return;
+    // 送れない写真は、送る前に止める（docs/05 A-31: JPEG・PNG、10MB まで）
+    if (!IMAGE_TYPES.includes(file.type)) {
+      setNotice({ kind: "warn", text: "写真は JPEG か PNG にしてください" });
+      return;
+    }
+    if (file.size > IMAGE_MAX_BYTES) {
+      setNotice({ kind: "warn", text: "写真は 10MB までにしてください" });
+      return;
+    }
+    setNotice(null);
+    setNewModel(null);
+    setReading("upload");
+    try {
+      const res = await uploadImage(file);
+      await recognize(res.url);
+    } catch (err) {
+      setNotice({ kind: "warn", text: "写真を送れませんでした。手で選んでください" });
+      setReading("");
+    }
+  };
+
+  // 「新しいモデルとして登録する」: A-37 で足し、そのモデルを選んだ形にする（S-12 と同じ）
+  const handleCreateModel = async () => {
+    if (!newModel) return;
+    setCreating(true);
+    try {
+      const m = await createModel(newModel);
+      if (String(m.brand_id) === modelsFor.current) {
+        setModels((prev) =>
+          prev === null || prev.some((x) => x.model_id === m.model_id)
+            ? prev
+            : [...prev, { model_id: m.model_id, name: m.name, model_code: m.model_code ?? "", purpose_ids: [] }]
+        );
+      }
+      setModelChoice(String(m.model_id));
+      setNewModel(null);
+      setNotice({ kind: "good", text: `「${m.name}」を新しいモデルとして登録しました（未確認のモデル）` });
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : "モデルを登録できませんでした");
+    }
+    setCreating(false);
   };
 
   // 開いたとき: ログインを確かめ、今の足の情報・普段の靴・ブランドの一覧を読み込む
@@ -289,6 +392,41 @@ function FootProfilePage() {
           {/* 3. 普段の靴 */}
           <fieldset className="field form-fieldset">
             <legend className="field-label">普段履いている靴（1足）</legend>
+            <div className="field">
+              <label htmlFor="foot-tag-file" className="field-label">
+                サイズタグの写真から読み取る（任意）
+              </label>
+              <p className="note">
+                今履いている靴の内側にあるサイズの表示を撮ると、ブランド・モデル・サイズを入れておきます。写真は読み取りにだけ使い、保存しません（JPEG・PNG、10MB まで）
+              </p>
+              <div className="dropzone">
+                <input
+                  id="foot-tag-file"
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  capture="environment"
+                  onChange={handleTagFile}
+                  disabled={reading !== "" || submitting}
+                />
+              </div>
+              {reading === "upload" && <Loading>アップロード中…</Loading>}
+              {reading === "recognize" && <Loading>タグを読み取り中…</Loading>}
+              {notice && reading === "" && (
+                <div className={`notice ${notice.kind === "good" ? "notice-good" : "notice-warn"}`} role="status">
+                  <p className="mt-0 mb-0">{notice.text}</p>
+                  {newModel && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary btn-sm"
+                      onClick={handleCreateModel}
+                      disabled={creating}
+                    >
+                      {creating ? "登録中…" : "新しいモデルとして登録する"}
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
             <div className="foot-shoe">
               <label className="field foot-shoe-brand">
                 <span className="field-label">ブランド</span>
@@ -345,7 +483,7 @@ function FootProfilePage() {
                 {error}
               </p>
             )}
-            <button type="submit" disabled={submitting} className="btn btn-primary foot-submit">
+            <button type="submit" disabled={submitting || reading !== "" || creating} className="btn btn-primary foot-submit">
               {submitting ? "保存中…" : "保存する"}
             </button>
           </div>
