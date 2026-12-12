@@ -80,8 +80,7 @@ function HomePage() {
       {/* ヒーロー（docs/11 S-01 の 1） */}
       <section className="home-hero">
         <div className="home-hero-text">
-
-          <img src={hasimoto} className="home-hero-logo" alt="hasimoto" />
+          <img src={logo} className="home-hero-logo" alt="S-buy" />
           <p className="home-hero-catch">ほしい靴がみつかる</p>
           <p className="home-hero-sub">そんな、あなたに</p>
         </div>
