@@ -328,3 +328,40 @@ docs 確認（.claude/docs-check/back-2.4b.md を作る）をしてから、docs
   - S-13 へ size_label・color を渡す
 - 503・読めないときは、今までどおり手で選ぶ。
 ```
+
+---
+
+## 16. front S-13 へ（6-8 の続き。2026-12-12）
+
+```
+6-2 は main に入りました。続けて 6-8 をお願いします。
+08 の 2i の 6-8、03 の S-13「履き口の写真」、05 の A-38 を読んでください（5章の docs 確認から）。
+- 履き口の写真を A-31 で上げたら、A-38 を呼び、状態に condition_rank を最初に入れる。「AI の判定: B（理由）」を出す
+- 売り手は状態を変えられる。503・判定できない（null）のときは、売り手が選ぶ
+- ai.ts の predictCondition（front 共通）を使う。S-15 では判定しない
+終わったら、本番の A-38 で確かめて報告してください。
+```
+
+## 17. front S-09 へ（6-18。B）
+
+```
+6-13 は終わっています。続けて 6-18（優先 B）をお願いします。
+08 の 2i の 6-18、03 の S-09、05 の A-32 を読んでください（5章の docs 確認から）。
+- 普段の靴を、タグの写真から読み取って入れる（ai.ts の recognizeSizeTag を使う）
+- 読み取った値は最初に入れるだけ。会員が直せる。503 のときは手で選ぶ
+発表の 3 時間前までに main に入らなければ、入れずに止めます。
+```
+
+## 18. back 共通へ（6-23 デモの出品）
+
+```
+6-23 をお願いします。08 の 2i の 6-23 と 3c 章「デモの出品」、docs/report/demo_listings.csv を読んでください（5章の docs 確認から）。
+手順ファイル（Alembic）で、demo_listings.csv の 19 件を listings・listing_images（・売れた 1 件は orders）に入れてください。
+- 会員はニックネームで探す: アカウント 1 =「（ニックネーム）」、2 =「（ニックネーム）」、3 =「（ニックネーム）」
+  見つからないとき（手元の DB）は何も入れず、エラーにしない
+- 写真の URL: https://storage.googleapis.com/uttc-c10-watanabe-keigo-48adca-images/listings/demo/<no>/{01,02,heel,tag}.jpg
+- size_cm はサイズ表から写す。サイズ表にないサイズがあれば、入れずに報告
+- predicted_price は A-33 と同じ計算で入れる（できなければ NULL）。created_at は数日に散らす
+- downgrade で、写真の URL が listings/demo/ の出品と orders を消す
+手元で upgrade → downgrade → upgrade を確かめてから、Keigo に push を頼んでください。
+```
