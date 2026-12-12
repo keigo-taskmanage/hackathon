@@ -46,6 +46,8 @@ const initial = {
   purchase_year: 2022,
   price: 8000,
   description: "前の説明",
+  item_name: "前の商品名",
+  color: "ブラック",
 };
 
 beforeEach(() => {
@@ -77,6 +79,8 @@ test("最初の値を入れて開き、そのまま押すと同じ値を onSubmi
   expect(screen.getByRole("img", { name: "写真 1" })).toHaveAttribute("src", "https://example.com/1.jpg");
   expect(screen.getByText(/今 3 枚/)).toBeInTheDocument();
   expect(screen.getByLabelText("価格（円）")).toHaveValue(8000);
+  expect(screen.getByLabelText("商品名（任意）")).toHaveValue("前の商品名");
+  expect(screen.getByLabelText("色（任意）")).toHaveValue("ブラック");
 
   userEvent.click(screen.getByRole("button", { name: "変更を保存する" }));
   await screen.findByRole("button", { name: "変更を保存する" });
@@ -89,6 +93,15 @@ test("最初の値を入れて開き、そのまま押すと同じ値を onSubmi
     price: 8000,
     predicted_price: 9500,
     description: "前の説明",
+    item_name: "前の商品名",
+    color: "ブラック",
+  });
+  expect(mockPredictPrice).toHaveBeenLastCalledWith({
+    model_id: 10,
+    size_label: "26.5",
+    condition_rank: "B",
+    item_name: "前の商品名",
+    color: "ブラック",
   });
   expect(mockUploadImage).not.toHaveBeenCalled();
 });

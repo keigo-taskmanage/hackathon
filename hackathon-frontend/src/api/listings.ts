@@ -25,6 +25,30 @@ export function uploadImage(file: File) {
   return apiFetch<ImageUploadResponse>("/images", { method: "POST", body: form });
 }
 
+// A-37 で送る値。タグから読み取ったモデルが一覧にないときに使う
+export type ModelCreateRequest = {
+  brand_id: number;
+  name: string; // 1〜200 文字
+  model_code: string | null; // 50 文字まで
+};
+
+// A-37 の返事。足したモデルは未確認（is_verified: false）
+export type ModelCreateResponse = {
+  model_id: number;
+  brand_id: number;
+  name: string;
+  model_code: string | null;
+  is_verified: boolean;
+};
+
+// A-37 新しいモデルを足す（ログイン必要）。同じブランドに同じ名前のモデルがあれば、足さずにそれを返す（200）
+export function createModel(req: ModelCreateRequest) {
+  return apiFetch<ModelCreateResponse>("/models", {
+    method: "POST",
+    body: JSON.stringify(req),
+  });
+}
+
 // ---- S-13 出品：詳細入力 ----
 
 // A-33 で送る値。「その他」の出品は model_id を null にする（基準の価格は 10000 円になる）
@@ -32,6 +56,8 @@ export type PricePredictionRequest = {
   model_id: number | null;
   size_label: string;
   condition_rank: ConditionRank;
+  item_name: string | null; // 商品名（任意。入れていなければ null）
+  color: string | null; // 色（任意。入れていなければ null）
 };
 
 // A-33 の返事（円）
@@ -61,6 +87,8 @@ export type ListingCreateRequest = {
   predicted_price: number | null; // 画面に出した予測価格（取れなかったときは null）
   purchase_year: number; // 西暦の年（例: 2023）
   description: string | null;
+  item_name: string | null; // 商品名（任意。200 文字まで）
+  color: string | null; // 色（任意。50 文字まで）
   image_urls: string[]; // サイズタグ以外の写真。3〜9枚
   size_tag_image_url: string;
 };
