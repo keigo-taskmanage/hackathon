@@ -8,8 +8,10 @@ import { ApiError } from "../api/client";
 import { getConditionRanks, getPurposes } from "../api/masters";
 import { getModel, ModelDetailResponse } from "../api/search";
 import { createListing, predictPrice, uploadImage } from "../api/listings";
+import { predictCondition } from "../api/ai";
 
 jest.mock("../api/masters");
+jest.mock("../api/ai");
 jest.mock("../api/search");
 // IMAGE_TYPES などの定数は本物を使い、関数だけ偽物にする
 jest.mock("../api/listings", () => ({
@@ -29,6 +31,7 @@ const mockGetModel = getModel as jest.MockedFunction<typeof getModel>;
 const mockPredictPrice = predictPrice as jest.MockedFunction<typeof predictPrice>;
 const mockUploadImage = uploadImage as jest.MockedFunction<typeof uploadImage>;
 const mockCreateListing = createListing as jest.MockedFunction<typeof createListing>;
+const mockPredictCondition = predictCondition as jest.MockedFunction<typeof predictCondition>;
 
 const TAG_URL = "https://example.com/tag.jpg";
 
@@ -283,4 +286,72 @@ test("S-12 のサイズがサイズ表にないときは入れない", async () 
   expect(await screen.findByText("登山靴モデルA")).toBeInTheDocument();
   expect(screen.getByLabelText("表記サイズ")).toHaveValue("");
   expect(screen.getByLabelText("色（任意）")).toHaveValue("");
+});
+
+// ---- 6-8 履き口の写真と状態の判定（A-38） ----
+
+const MODEL_STATE = { model_id: 10, other_brand_name: null, other_model_name: null, size_tag_image_url: TAG_URL };
+
+async function uploadHeel(type = "image/jpeg") {
+  userEvent.upload(screen.getByLabelText("履き口の写真を選ぶ"), new File(["x"], "heel.jpg", { type }));
+}
+
+test("履き口の写真: A-31 で上げて A-38 で判定し、状態を選んだ形にして理由を出す。写真の1枚に数える", async () => {
+  mockPredictCondition.mockResolvedValue({ level: 2, condition_rank: "B", reason: "毛玉があるが、表地は破れていない" });
+  renderPage(MODEL_STATE);
+  await screen.findByText("登山靴モデルA");
+
+  await uploadHeel();
+  expect(await screen.findByText(/AI の判定: B（毛玉があるが、表地は破れていない）/)).toBeInTheDocument();
+  expect(mockPredictCondition).toHaveBeenCalledWith({ image_url: "https://example.com/1.jpg" });
+  expect(screen.getByLabelText("B")).toBeChecked();
+  expect(screen.getByText(/今 1 枚/)).toBeInTheDocument();
+
+  // 売り手は選び直せる
+  userEvent.click(screen.getByLabelText("C"));
+  expect(screen.getByLabelText("C")).toBeChecked();
+
+  // 履き口の写真 + 2枚 = 3枚で出品できる。履き口の写真が image_urls の先頭
+  await uploadPhotos(2);
+  userEvent.selectOptions(screen.getByLabelText("表記サイズ"), "26.5");
+  userEvent.type(screen.getByLabelText("購入年度（西暦）"), "2023");
+  await screen.findByText("9,500 円");
+  userEvent.click(screen.getByRole("button", { name: "出品する" }));
+  expect(await screen.findByRole("heading", { name: "S-14 出品完了" })).toBeInTheDocument();
+  expect(mockCreateListing).toHaveBeenCalledWith(
+    expect.objectContaining({
+      condition_rank: "C",
+      image_urls: ["https://example.com/1.jpg", "https://example.com/2.jpg", "https://example.com/3.jpg"],
+    })
+  );
+});
+
+test("履き口の写真: 判定できない（null）ときは、状態を選んでもらう", async () => {
+  mockPredictCondition.mockResolvedValue({ level: null, condition_rank: null, reason: "履き口が写っていません" });
+  renderPage(MODEL_STATE);
+  await screen.findByText("登山靴モデルA");
+
+  await uploadHeel();
+  expect(await screen.findByText("判定できませんでした。状態を選んでください")).toBeInTheDocument();
+  expect(screen.getByLabelText("B")).not.toBeChecked();
+});
+
+test("履き口の写真: 503 AI_UNAVAILABLE のときも、状態を選んでもらう", async () => {
+  mockPredictCondition.mockRejectedValue(new ApiError(503, "AI_UNAVAILABLE", "AI が使えません"));
+  renderPage(MODEL_STATE);
+  await screen.findByText("登山靴モデルA");
+
+  await uploadHeel();
+  expect(await screen.findByText("判定できませんでした。状態を選んでください")).toBeInTheDocument();
+  ["A", "B", "C", "D"].forEach((r) => expect(screen.getByLabelText(r)).not.toBeChecked());
+});
+
+test("履き口の写真: JPEG・PNG でなければ、アップロードも判定もしない", async () => {
+  renderPage(MODEL_STATE);
+  await screen.findByText("登山靴モデルA");
+
+  await uploadHeel("image/gif");
+  expect(await screen.findByText("JPEG か PNG の写真だけ送れます")).toBeInTheDocument();
+  expect(mockUploadImage).not.toHaveBeenCalled();
+  expect(mockPredictCondition).not.toHaveBeenCalled();
 });

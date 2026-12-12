@@ -6,6 +6,7 @@
 // state がない（再読み込み・URL を直接開いた）ときは /sell へ戻す
 //
 // 入力欄と入力の確かめは、S-15（出品の編集）と同じ部品 ListingForm を使う
+// 履き口の写真で状態を判定する（A-38）のは S-13 だけなので、conditionPhoto を付ける
 // この画面がするのは、モデルの読み込み（A-22）と「出品する」（A-34）、できたら /sell/done/:listingId へ進むこと
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -170,6 +171,7 @@ function SellDetailsPage() {
           }
           sizeTagImageUrl={sell.size_tag_image_url}
           initial={{ size_label: readSizeLabel, color: sell.color }}
+          conditionPhoto
           submitLabel="出品する"
           submittingLabel="出品中…"
           onSubmit={handleSubmit}

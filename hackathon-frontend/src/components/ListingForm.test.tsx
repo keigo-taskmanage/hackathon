@@ -139,3 +139,11 @@ test("「その他」は用途の最初の値も入り、onSubmit が投げた�
   expect(await screen.findByRole("alert")).toHaveTextContent("この商品はすでに売り切れです");
   expect(onSubmit).toHaveBeenCalledWith(expect.objectContaining({ other_purpose_id: 2, size_label: "27.0" }));
 });
+
+test("conditionPhoto を付けない（S-15）ときは、履き口の写真の欄を出さない", async () => {
+  render(
+    <ListingForm model={model} other={null} sizeTagImageUrl="https://example.com/tag.jpg" initial={initial} submitLabel="変更を保存する" onSubmit={jest.fn()} />
+  );
+  await screen.findByText("9,500 円");
+  expect(screen.queryByText("履き口の写真（任意）")).not.toBeInTheDocument();
+});

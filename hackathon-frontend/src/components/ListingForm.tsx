@@ -4,7 +4,9 @@
 // 入力:
 //   表記サイズ … モデルのサイズ表（A-22 の size_chart）から選ぶ。選ぶと cm を出す。「その他」は自由入力で cm は出さない
 //   商品名・色 … 任意。予測価格（A-33）にも送る。色は S-12 で読み取った色を initial で最初に入れておける
-//   状態 A〜D  … 売り手が選ぶ（A-14）
+//   履き口の写真 … S-13 だけ（conditionPhoto）。任意で1枚。選ぶと A-31 で送り、続けて A-38 で状態を判定し、
+//                  返った状態を選んだ形にして「AI の判定: B（理由）」を出す。この写真は「写真」の1枚に数える
+//   状態 A〜D  … 売り手が選ぶ（A-14）。AI の判定が入っても選び直せる
 //   写真       … サイズタグとは別に 3〜9 枚。選んだらすぐ1枚ずつ A-31 でアップロードする
 //   購入年度   … 西暦の年
 //   用途       … モデルの用途を出すだけ。「その他」のときだけ1つ選ぶ（A-13）
@@ -32,6 +34,7 @@ import {
 } from "../api/masters";
 import { ConditionRank, ModelDetailResponse } from "../api/search";
 import { IMAGE_MAX_BYTES, IMAGE_TYPES, predictPrice, uploadImage } from "../api/listings";
+import { predictCondition } from "../api/ai";
 import { Loading } from "./ui";
 
 // 写真の枚数（サイズタグ以外。docs/05 A-34）
@@ -89,6 +92,7 @@ export type ListingFormProps = {
   initial?: ListingFormInitial;
   submitLabel: string; // ボタンの文字（例: 「出品する」「変更を保存する」）
   submittingLabel?: string; // 送っている間のボタンの文字
+  conditionPhoto?: boolean; // true なら「履き口の写真」の欄を出し、A-38 で状態を判定する（S-13 だけ。S-15 では判定しない）
   onSubmit: (values: ListingFormValues) => Promise<void>;
 };
 
@@ -100,6 +104,20 @@ type Photo = {
   error: string | null;
 };
 
+// 履き口の写真の判定（A-38）の進み具合
+type HeelJudge =
+  | { kind: "none" } // まだ判定していない（アップロード中・失敗も含む）
+  | { kind: "judging" } // 判定中…
+  | { kind: "done"; rank: ConditionRank; reason: string } // 判定できた
+  | { kind: "failed" }; // 判定できなかった（null・503 など）
+
+// 写真のファイルを画面で先に確かめる（A-31 で送れるのは JPEG・PNG、10MB まで）。問題がなければ null
+function checkImageFile(file: File): string | null {
+  if (!IMAGE_TYPES.includes(file.type)) return "JPEG か PNG の写真だけ送れます";
+  if (file.size > IMAGE_MAX_BYTES) return "1枚 10MB までです";
+  return null;
+}
+
 function ListingForm({
   model,
   other,
@@ -107,6 +125,7 @@ function ListingForm({
   initial = {},
   submitLabel,
   submittingLabel = "送信中…",
+  conditionPhoto = false,
   onSubmit,
 }: ListingFormProps) {
   const isOther = model === null;
@@ -117,6 +136,7 @@ function ListingForm({
   const [purposes, setPurposes] = useState<PurposeResponse[]>([]);
 
   const photoKey = useRef(0);
+  const heelKey = useRef(0); // いま判定を待っている履き口の写真の key
   // 入力欄の中身（input の値は文字列で持ち、送るときに数値にする）
   const [sizeLabel, setSizeLabel] = useState(initial.size_label ?? "");
   const [conditionRank, setConditionRank] = useState<ConditionRank | "">(initial.condition_rank ?? "");
@@ -134,6 +154,9 @@ function ListingForm({
   );
   const [price, setPrice] = useState(initial.price !== undefined ? String(initial.price) : "");
   const [description, setDescription] = useState(initial.description ?? "");
+  // 履き口の写真（S-13 だけ）と、その判定（A-38）
+  const [heelPhoto, setHeelPhoto] = useState<Photo | null>(null);
+  const [heelJudge, setHeelJudge] = useState<HeelJudge>({ kind: "none" });
   const [itemName, setItemName] = useState(initial.item_name ?? "");
   const [color, setColor] = useState(initial.color ?? "");
   // 予測価格に使う商品名・色。打ち終わるまで少し待ってから入れる（1文字ごとに A-33 を呼ばないため）
@@ -225,7 +248,7 @@ function ListingForm({
     e.target.value = ""; // 同じファイルをもう一度選べるように空にする
     if (files.length === 0) return;
 
-    const room = IMAGES_MAX - photos.length;
+    const room = IMAGES_MAX - photos.length - (heelPhoto !== null ? 1 : 0); // 履き口の写真も1枚に数える
     if (files.length > room) {
       setError(`写真は ${IMAGES_MAX} 枚までです（あと ${room} 枚選べます）`);
       return;
@@ -235,15 +258,9 @@ function ListingForm({
     // 先に画面に並べ、アップロードが終わったものから URL を入れる
     const added: { photo: Photo; file: File }[] = files.map((file) => {
       photoKey.current += 1;
-      let photoError: string | null = null;
-      if (!IMAGE_TYPES.includes(file.type)) {
-        photoError = "JPEG か PNG の写真だけ送れます";
-      } else if (file.size > IMAGE_MAX_BYTES) {
-        photoError = "1枚 10MB までです";
-      }
       return {
         file,
-        photo: { key: photoKey.current, previewUrl: URL.createObjectURL(file), url: null, error: photoError },
+        photo: { key: photoKey.current, previewUrl: URL.createObjectURL(file), url: null, error: checkImageFile(file) },
       };
     });
     setPhotos((cur) => [...cur, ...added.map((a) => a.photo)]);
@@ -259,6 +276,65 @@ function ListingForm({
       }
       setPhotos((cur) => cur.map((p) => (p.key === photo.key ? { ...p, url, error: photoError } : p)));
     }
+  };
+
+  // 履き口の写真を選んだとき: A-31 でアップロードし、続けて A-38 で状態を判定する
+  const handleHeelSelect = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = ""; // 同じファイルをもう一度選べるように空にする
+    if (!file) return;
+    if (heelPhoto === null && photos.length >= IMAGES_MAX) {
+      setError(`写真は ${IMAGES_MAX} 枚までです（履き口の写真も1枚に数えます）`);
+      return;
+    }
+    setError(null);
+    if (heelPhoto !== null && heelPhoto.previewUrl.startsWith("blob:")) URL.revokeObjectURL(heelPhoto.previewUrl);
+
+    photoKey.current += 1;
+    const key = photoKey.current;
+    heelKey.current = key; // これより前に選んだ写真の返事は、もう使わない
+    const fileError = checkImageFile(file);
+    setHeelPhoto({ key, previewUrl: URL.createObjectURL(file), url: null, error: fileError });
+    setHeelJudge({ kind: "none" });
+    if (fileError !== null) return;
+
+    // 待っている間に別の写真を選び直した・消したときは、古い返事を使わない
+    const isCurrent = () => heelKey.current === key;
+
+    let url: string;
+    try {
+      url = (await uploadImage(file)).url;
+    } catch (err) {
+      if (!isCurrent()) return;
+      const message = err instanceof ApiError ? err.message : "アップロードできませんでした";
+      setHeelPhoto((cur) => (cur && cur.key === key ? { ...cur, error: message } : cur));
+      return;
+    }
+    if (!isCurrent()) return;
+    setHeelPhoto((cur) => (cur && cur.key === key ? { ...cur, url } : cur));
+
+    setHeelJudge({ kind: "judging" });
+    try {
+      const res = await predictCondition({ image_url: url });
+      if (!isCurrent()) return;
+      if (res.condition_rank === null) {
+        setHeelJudge({ kind: "failed" });
+        return;
+      }
+      // 判定した状態を選んだ形にする（売り手はあとで選び直せる）
+      setConditionRank(res.condition_rank);
+      setHeelJudge({ kind: "done", rank: res.condition_rank, reason: res.reason });
+    } catch {
+      // 503 AI_UNAVAILABLE などは、売り手に選んでもらう（docs/05 1.7）
+      if (isCurrent()) setHeelJudge({ kind: "failed" });
+    }
+  };
+
+  const removeHeelPhoto = () => {
+    heelKey.current = 0; // 判定中なら、その返事を使わない
+    if (heelPhoto !== null && heelPhoto.previewUrl.startsWith("blob:")) URL.revokeObjectURL(heelPhoto.previewUrl);
+    setHeelPhoto(null);
+    setHeelJudge({ kind: "none" });
   };
 
   const removePhoto = (key: number) => {
@@ -287,15 +363,21 @@ function ListingForm({
       setError("状態を選んでください");
       return;
     }
-    if (photos.some((p) => p.url === null && p.error === null)) {
+    // 履き口の写真も出品の写真の1枚にする（先頭に入れる）
+    const allPhotos = heelPhoto !== null ? [heelPhoto, ...photos] : photos;
+    if (allPhotos.some((p) => p.url === null && p.error === null)) {
       setError("写真をアップロードしています。終わるまで待ってください");
       return;
     }
-    if (photos.some((p) => p.error !== null)) {
+    if (allPhotos.some((p) => p.error !== null)) {
       setError("アップロードできなかった写真を消してください");
       return;
     }
-    const imageUrls = photos.map((p) => p.url as string);
+    if (heelJudge.kind === "judging") {
+      setError("履き口の写真で状態を判定しています。終わるまで待ってください");
+      return;
+    }
+    const imageUrls = allPhotos.map((p) => p.url as string);
     if (imageUrls.length < IMAGES_MIN || imageUrls.length > IMAGES_MAX) {
       setError(`写真はサイズタグとは別に ${IMAGES_MIN}〜${IMAGES_MAX} 枚入れてください`);
       return;
@@ -349,7 +431,8 @@ function ListingForm({
 
   // 選んだ表記サイズのサイズ表の行（cm を出すため）
   const chartRow = model?.size_chart.find((row) => row.size_label === sizeLabel) ?? null;
-  const uploadedCount = photos.filter((p) => p.url !== null).length;
+  const uploadedCount = photos.filter((p) => p.url !== null).length + (heelPhoto?.url ? 1 : 0);
+  const photoRoom = IMAGES_MAX - photos.length - (heelPhoto !== null ? 1 : 0);
 
   // 見た目は docs/11 S-13（styles/pages.css の lf-*）
   return (
@@ -425,6 +508,54 @@ function ListingForm({
           />
         </label>
 
+        {/* 履き口の写真（S-13 だけ）。選ぶと A-38 で状態を判定する */}
+        {conditionPhoto && (
+          <fieldset className="form-fieldset">
+            <legend className="field-label">履き口の写真（任意）</legend>
+            <p className="note">
+              かかとの内側（足首が当たるところ）を撮ってください。AI が状態を判定します。この写真は出品の写真の1枚にもなります
+            </p>
+            <div className="dropzone">
+              <label className="lf-photo-pick">
+                {heelPhoto === null ? "履き口の写真を選ぶ" : "履き口の写真を選び直す"}
+                <input type="file" accept="image/jpeg,image/png" onChange={handleHeelSelect} />
+              </label>
+            </div>
+            {heelPhoto !== null && (
+              <ul className="lf-photos">
+                <li className="lf-photo">
+                  <img
+                    src={heelPhoto.previewUrl}
+                    alt="履き口の写真"
+                    className={heelPhoto.url ? "photo photo-cover lf-photo-img" : "photo photo-cover lf-photo-img is-uploading"}
+                  />
+                  {heelPhoto.error !== null ? (
+                    <div className="error-text lf-photo-status">{heelPhoto.error}</div>
+                  ) : heelPhoto.url === null ? (
+                    <div className="note lf-photo-status">アップロード中…</div>
+                  ) : null}
+                  <button type="button" onClick={removeHeelPhoto} className="btn btn-plain btn-sm lf-photo-remove">
+                    消す
+                  </button>
+                </li>
+              </ul>
+            )}
+            <div aria-live="polite">
+              {heelJudge.kind === "judging" ? (
+                <p className="note">判定中…</p>
+              ) : heelJudge.kind === "done" ? (
+                <p className="notice notice-good">
+                  AI の判定: {heelJudge.rank}
+                  {heelJudge.reason !== "" && `（${heelJudge.reason}）`}
+                  <span className="notice-sub">。違うときは、下の「状態」で選び直してください</span>
+                </p>
+              ) : heelJudge.kind === "failed" ? (
+                <p className="notice notice-warn">判定できませんでした。状態を選んでください</p>
+              ) : null}
+            </div>
+          </fieldset>
+        )}
+
         {/* 状態 */}
         <fieldset className="form-fieldset">
           <legend className="field-label">状態</legend>
@@ -451,7 +582,7 @@ function ListingForm({
           <legend className="field-label num">
             写真（サイズタグとは別に {IMAGES_MIN}〜{IMAGES_MAX} 枚。今 {uploadedCount} 枚）
           </legend>
-          {photos.length < IMAGES_MAX && (
+          {photoRoom > 0 && (
             <div className="dropzone">
               <label className="lf-photo-pick">
                 写真を選ぶ
