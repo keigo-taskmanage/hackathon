@@ -1,0 +1,20 @@
+no,seller,model_id,brand,model_code,model_name,item_name,color,size_label,condition_rank,purchase_year,price,status,buyer,description
+01,2,27,adidas,CQ2809,Gazelle,Gazelle ネイビー,ネイビー/ホワイト,27.0,B,2023,7800,on_sale,,週1回ほど街で履きました。かかとの内側に少し毛羽立ちがあります。
+02,3,28,adidas,HQ5152,Gazelle Indoor,Gazelle Indoor ブルー,ブルー/ホワイト,26.5,A,2024,11000,on_sale,,数回だけ履きました。目立つ汚れはありません。
+03,2,23,adidas,JI0079,Superstar II,Superstar II ホワイト/ブラック,ホワイト/ブラック,27.0,C,2022,4500,on_sale,,よく履いたので履き口の表地に小さな破れがあります。
+04,3,21,adidas,B75806,Samba OG,Samba OG ホワイト/ブラック,ホワイト/ブラック,27.0,B,2023,9800,on_sale,,サイズが合わなくなったので出品します。
+05,2,26,adidas,JH7428,Stan Smith,Stan Smith ホワイト/グリーン,ホワイト/グリーン,26.0,B,2022,5200,on_sale,,つま先に少しシワがあります。
+06,3,33,NIKE,553558,Air Jordan 1 Low,Air Jordan 1 Low ホワイト/レッド,ホワイト/レッド,27.0,B,2023,8800,on_sale,,箱はありません。
+07,2,34,NIKE,IM4414,Dunk Low Retro,Dunk Low Retro ホワイト/ブラック,ホワイト/ブラック,26.5,A,2024,10500,on_sale,,室内で試し履きしただけです。
+08,3,30,NIKE,CW2288,Air Force 1 '07,Air Force 1 '07 ホワイト,ホワイト,27.5,C,2021,5500,on_sale,,通勤で使っていました。かかとの内側が擦れています。
+09,1,31,NIKE,CN8490,Air Max 90,Air Max 90 ホワイト/グレー,ホワイト/グレー,27.0,B,2022,7500,on_sale,,ソールの減りは少なめです。
+10,1,38,NIKE,HM4740,Air Max 95 Big Bubble,Air Max 95 Big Bubble ブラック,ブラック,26.5,A,2025,15000,on_sale,,今年買いました。2回履いただけです。
+11,1,35,NIKE,HF0263,Cortez Textile,Cortez Textile グレー,グレー,26.0,B,2023,4800,on_sale,,軽くて歩きやすい靴です。
+12,1,49,New Balance,M2002R,2002R,2002R グレー,グレー,27.0,B,2023,11000,on_sale,,中敷きはきれいです。
+13,2,52,New Balance,U9060,9060,9060 ベージュ,ベージュ,26.5,A,2024,14000,on_sale,,数回だけ履きました。
+14,3,48,New Balance,U574,574,574 ネイビー,ネイビー,27.0,C,2021,4200,on_sale,,よく履いたので全体に使用感があります。
+15,1,51,New Balance,U327,327,327 グリーン,グリーン,26.5,B,2023,6500,on_sale,,週末に履いていました。
+16,2,39,asics,1201A019,GEL-KAYANO 14,GEL-KAYANO 14 シルバー,シルバー/ホワイト,27.0,B,2023,9500,on_sale,,クッションはまだしっかりしています。
+17,3,40,asics,1201A789,GEL-NYC,GEL-NYC グレー,グレー/ホワイト,26.5,A,2024,11500,on_sale,,目立つ汚れはありません。
+18,1,22,adidas,KJ7415,Handball Spezial,Handball Spezial ブラウン,ブラウン/ガム,27.0,D,2021,3000,on_sale,,履き口のスポンジが見えています。そのぶん安くしました。
+19,2,27,adidas,CQ2809,Gazelle,Gazelle レッド,レッド/ホワイト,27.0,B,2022,6800,sold,3,売れた出品の例（マイページの「売った」に出る）。

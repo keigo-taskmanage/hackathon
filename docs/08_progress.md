@@ -1,7 +1,7 @@
 # 08. 進捗
 
 > ステータス: 運用中
-> 最終更新: 2026-12-12 08:21
+> 最終更新: 2026-12-12 10:13
 > 関連: [05_api.md](05_api.md), [06_architecture.md](06_architecture.md)
 
 ## 0. 使い方
@@ -179,13 +179,14 @@
 |---|---|---|---|---|---|
 | 6-19 | 36 モデルの画像を集め、バケットの `models/` に入れる（置き場所と名前は 3c 章） | Keigo | A | ― | **完了**（2026-12-12。36 枚とも `https://storage.googleapis.com/uttc-c10-watanabe-keigo-48adca-images/models/<ブランド>_<型番>.jpg` で開けることを設計相談が確認。出典の一覧 model_images.csv はまだ） |
 | 6-20 | 手順ファイルで shoe_models.image_url を入れる（04） | back 共通 | A | 6-19 | **完了**（fea231b、手順ファイル a68f668b0692、2026-12-12）。街歩き 36 モデル（id 21〜56）に URL。本番の A-22 で 21・38・56 に URL、登山の 1 は null を確認（設計相談も確認） |
-| 6-21 | デモの出品を本番に入れる（アプリの出品画面から。写真は 3c 章） | Keigo | A | 6-1・6-2（できれば 6-8） | 未着手 |
+| 6-21 | デモの出品の写真を作る（Gemini で生成。1 出品 4 枚）・バケットの `listings/demo/` に入れる。デモ用の 3 アカウントを作り、ニックネームを back 共通に伝える（3c 章） | Keigo | A | ― | 未着手 |
+| 6-23 | 手順ファイルでデモの出品（`docs/report/demo_listings.csv` の 19 件）を本番に入れる（3c 章） | back 共通 | A | 6-21 | 未着手 |
 | 6-22 | 本番で通しの確認とリハーサル（出品 → 予測価格・状態の判定、ホームのおすすめ、購入） | Keigo | A | ぜんぶ | 未着手 |
 
 ### チャットごとの順番（同時に進める）
 | チャット | 順番 |
 |---|---|
-| back 共通 | 6-5 → 6-10 → 6-20 |
+| back 共通 | 6-5 → 6-10 → 6-20 → 6-23 |
 | back 2.4 | 6-1 → 6-16 |
 | back 2.4b AI（新しい） | 6-6 → 6-15 |
 | back 2.1 ／ back 2.3 ／ back 2.7 | 6-11 ／ 6-3 ／ 6-12 |
@@ -257,14 +258,21 @@
 
 ### 締め切り（発表の時刻から数える）
 - **発表の 3 時間前**: 新しい機能は止める。main・hackathon-backend に入っていない B の作業は入れない。あとはバグ直しだけ
-- **発表の 2 時間前**: デモの出品（6-21）と通しの確認（6-22）
+- **発表の 2 時間前**: 通しの確認（6-22）。デモの出品（6-21・6-23）はそれより前に入れておく
 
 ### 写真の置き場所と名前（Keigo が集める。6-19・6-21）
 - モデルの画像（1 モデル 1 枚）: `/home/keigo/hackathon-data/photos/models/`、名前は `<ブランド>_<型番>.jpg`（ブランドは `adidas`・`nike`・`asics`・`newbalance`。例: `adidas_B75806.jpg`、`newbalance_M2002R.jpg`）。一覧表 `model_images.csv`（列 `model_id, brand, model_code, model_name, file, source_url`）に出典の URL を書く
   - 保存する形式は jpg・png・webp・avif のどれでもよい（**jxl はブラウザで出ないので不可**）。最後に `docs/report/convert_model_images.py` で JPEG（長い辺 1000 ピクセルまで）にそろえる。向きは両足・斜めでもよい。明るい背景、長い辺 600 ピクセル以上（2026-12-12 に直した）
   - バケットへ: `gcloud storage cp /home/keigo/hackathon-data/photos/models/*.jpg gs://<バケット名>/models/`（そのあと 6-20）
-- デモの出品（1 出品 1 フォルダ）: `/home/keigo/hackathon-data/photos/demo/<2桁の番号>_<ブランド>_<型番>/`。中は `tag.jpg`（サイズタグ。必須）・`heel.jpg`（履き口。状態の判定用）・`01.jpg`〜（ほかの写真。heel と合わせて 3〜9 枚）・`memo.txt`（サイズ・状態・価格・商品名・色・説明文）
-  - アプリの出品画面から入れる（Windows からは `\\wsl.localhost\Ubuntu\home\keigo\hackathon-data\photos\demo\`）
+- デモの出品（2026-12-12 に変更: 出品画面から 1 件ずつではなく、**手順ファイルでまとめて入れる**。6-21・6-23）
+  - 中身の正は `docs/report/demo_listings.csv`（19 件。設計相談の案。Keigo が直してよい）。`seller` は 1〜3 のアカウントの番号、`buyer` は売れた出品の買い手
+  - 写真（Gemini で生成）: `/home/keigo/hackathon-data/photos/demo/<no>/` に `tag.jpg`（サイズタグ）・`heel.jpg`（履き口）・`01.jpg`・`02.jpg`（全体・横）の 4 枚。JPEG、長い辺 1000 ピクセルまで（`convert_model_images.py` を使ってよい）
+  - バケットへ: `listings/demo/<no>/` に同じ名前で入れる（例: `.../listings/demo/01/heel.jpg`）
+  - listing_images: `tag.jpg` が size_tag、`heel.jpg`・`01.jpg`・`02.jpg` が normal（sort_order はこの順。heel を先頭にすると一覧の写真が履き口になるので、**01 → 02 → heel** の順にする）
+  - アカウント: Keigo がアプリで 3 つ会員登録し、ニックネームを back 共通に伝える。手順ファイルは**ニックネームで会員を探す**（メールアドレスはリポジトリに入れない）。見つからないとき（手元の DB）は何も入れずにエラーにしない
+  - `predicted_price` は A-33 と同じ計算で入れる（できなければ NULL）。`created_at` は数日に散らす。売れた出品は orders（delivered）も作る
+  - 戻す処理（downgrade）では、写真の URL が `listings/demo/` の出品とその orders を消す
+  - 発表で見せるのはアカウント 1（普段の靴を Samba OG で登録 → ホームのおすすめに Gazelle 系が出る）。発表中の出品は、本物の靴の写真で出品画面から行う（状態の判定を見せるため）
 
 ## 3b. 運用メモ（2026-12-07 時点）
 
@@ -398,3 +406,4 @@
 | 2026-12-12 | 6-19（モデルの画像 36 枚をバケットに入れる）を完了にした。次は back 共通の 6-20 | Keigo の作業。設計相談が 36 枚の URL を確認 |
 | 2026-12-12 | 6-20（モデルの画像の URL を DB に入れる）を完了にした | back 共通の報告。設計相談も本番の A-22 で確認 |
 | 2026-12-12 | 2i の状態を git と本番でまとめて更新した。残りは 6-8（S-13 の履き口の写真）・6-18（B）と、本物のログインでの確認・デモ | Keigo がテストに移るため |
+| 2026-12-12 | デモの出品を、出品画面から 1 件ずつではなく手順ファイルでまとめて入れることにした（6-21 を写真と 3 アカウント、6-23 を back 共通の手順ファイルに）。案は `docs/report/demo_listings.csv` | Keigo の決定。毎回出品するのは手間がかかるため |
